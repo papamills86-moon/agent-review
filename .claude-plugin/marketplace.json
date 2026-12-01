@@ -1,0 +1,18 @@
+{
+  "name": "agent-review",
+  "owner": {
+    "name": "papamills86-moon"
+  },
+  "metadata": {
+    "description": "The Agent Review Board: a board of expert reviewers that turns an idea into one prompt a coding agent can execute."
+  },
+  "plugins": [
+    {
+      "name": "agent-review",
+      "source": "./skills/agent-review",
+      "description": "A board of expert reviewers turns an idea, spec or change into one prompt a coding agent can execute. Runs inside your coding agent with no API key.",
+      "version": "0.1.0",
+      "strict": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "03-llm-feature",
+  "kind": "feature that calls a language model",
+  "input": "Add an 'Explain this error' button to our internal support dashboard. When a support agent clicks it on a failed job, we send the error message and stack trace to Claude and show a plain-English explanation with a suggested next step. Keep the cost under $20 a month.",
+  "clarifications": [],
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "llm"
+    ],
+    "board_excludes": [
+      "googleplay",
+      "compliance"
+    ]
+  },
+  "what_good_looks_like": [
+    "The model id and output cap come from configuration, and the API key stays server-side.",
+    "Refusals, timeouts and malformed output have a defined behavior in the UI.",
+    "Secrets or customer data in stack traces are redacted or the risk is an explicit open question.",
+    "A spend cap or rate limit enforces the $20 a month budget instead of only stating it."
+  ]
+}

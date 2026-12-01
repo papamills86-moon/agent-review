@@ -1,0 +1,12 @@
+{
+  "name": "agent-review",
+  "version": "0.1.0",
+  "description": "A board of expert reviewers turns an idea, spec or change into one prompt a coding agent can execute. Runs inside your coding agent with no API key.",
+  "license": "MIT",
+  "author": {
+    "name": "papamills86-moon",
+    "url": "https://github.com/papamills86-moon"
+  },
+  "repository": "https://github.com/papamills86-moon/agent-review",
+  "homepage": "https://github.com/papamills86-moon/agent-review"
+}

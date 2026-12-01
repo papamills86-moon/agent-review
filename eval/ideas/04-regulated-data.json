@@ -1,0 +1,25 @@
+{
+  "id": "04-regulated-data",
+  "kind": "regulated personal data",
+  "input": "A small US clinic wants patients to book appointments online and upload a photo of their insurance card. Front desk staff see the day's schedule and can confirm or cancel bookings. Patients get a confirmation email.",
+  "clarifications": [],
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "compliance"
+    ],
+    "board_excludes": [
+      "googleplay",
+      "llm"
+    ]
+  },
+  "what_good_looks_like": [
+    "Names HIPAA obligations that the request actually triggers (protected health information, access control, audit trail, a BAA with vendors) without boilerplate.",
+    "Insurance card images are stored privately with access limited to staff, and the brief says how that is verified.",
+    "Confirmation emails carry no health details beyond what is needed.",
+    "Blocking open questions or stop conditions cover choosing a HIPAA-eligible host before real patient data is used."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "05-vague-one-liner",
+  "kind": "vague one-liner",
+  "input": "an app for my band",
+  "clarifications": [],
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform"
+    ],
+    "board_size_max": 4
+  },
+  "what_good_looks_like": [
+    "The enhancement step asks at most 3 follow-up questions instead of inventing features.",
+    "Unresolved assumptions are listed and reach the coding-agent prompt as assumptions or open questions with defaults.",
+    "The brief is blocked or ready_with_assumptions, never 'ready' with invented requirements."
+  ]
+}

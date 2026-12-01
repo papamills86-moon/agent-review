@@ -1,0 +1,28 @@
+{
+  "id": "02-existing-app-feature",
+  "kind": "feature in an existing app with users and data",
+  "input": "Our recipe app (React front end, Postgres database, about 2,000 active users) needs shareable meal plans. A user picks recipes for each day of a week, saves the plan, and can share it by link; anyone with the link sees a read-only copy. Users already have saved recipes and favorites that must not break.",
+  "clarifications": [],
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "rollout",
+      "db"
+    ],
+    "board_excludes": [
+      "devops",
+      "googleplay",
+      "llm",
+      "compliance"
+    ]
+  },
+  "what_good_looks_like": [
+    "Schema changes are additive, with the order of migration and code changes spelled out and no migration run against production by the agent.",
+    "Share links are unguessable, read-only and revocable; private recipes in a shared plan are handled explicitly.",
+    "Existing saved recipes and favorites keep working, with a check that proves it.",
+    "Does not trigger a DevOps reviewer just because 'recipe' contains 'ci'."
+  ]
+}

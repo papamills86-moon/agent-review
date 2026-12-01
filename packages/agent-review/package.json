@@ -1,0 +1,31 @@
+{
+  "name": "agent-review-board",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "A board of expert reviewer agents that turns an idea into one prompt a coding agent can execute. Runs from the command line with your own API key, or as an Agent Skill inside your coding agent.",
+  "type": "module",
+  "bin": {
+    "agent-review-board": "dist/agent-review-board.mjs"
+  },
+  "files": [
+    "dist/"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "check": "npm run typecheck && npm test && node build.mjs --check",
+    "prepare": "node build.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

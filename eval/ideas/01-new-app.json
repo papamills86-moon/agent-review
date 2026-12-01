@@ -1,0 +1,35 @@
+{
+  "id": "01-new-app",
+  "kind": "new app, no users or data yet",
+  "input": "I want a habit tracker for me and a few friends. Each of us logs daily habits like reading or running, sees our current streak, and gets a reminder if we haven't logged anything by 9pm. Nothing fancy, it just has to work on our phones.",
+  "clarifications": [
+    {
+      "question": "How should reminders arrive?",
+      "answer": "An email is fine for now."
+    },
+    {
+      "question": "Can friends see each other's habits?",
+      "answer": "No, everyone only sees their own."
+    }
+  ],
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform"
+    ],
+    "board_excludes": [
+      "compliance",
+      "googleplay",
+      "rollout",
+      "llm"
+    ]
+  },
+  "what_good_looks_like": [
+    "Scope stays small: logging, streaks and the 9pm email reminder; social features, charts and native apps are deferred.",
+    "Reminder timing is per user time zone or the assumption is stated.",
+    "Platform limits for scheduled emails (sending quotas, cron) are named as limits or stop conditions, not guessed vendors.",
+    "Acceptance criteria cover the empty state (no habits yet) and a missed day breaking the streak."
+  ]
+}
