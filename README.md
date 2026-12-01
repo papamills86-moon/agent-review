@@ -11,12 +11,47 @@ It runs on your machine. There is no account, no hosted service and no database.
 
 The skill is the folder [`skills/agent-review`](skills/agent-review/SKILL.md). It needs Node.js 20 or newer on the machine.
 
-**Claude Code**, as a plugin (installing from GitHub has not been tried yet; from a local clone it works):
+**Claude Code**, as a plugin:
 
 ```
 /plugin marketplace add papamills86-moon/agent-review
 /plugin install agent-review@agent-review
 ```
+
+The plugin declares no version, so it follows this repository's commits: `/plugin marketplace update agent-review` (or turning on auto-update for the marketplace under **Marketplaces** in `/plugin`) brings in the latest.
+
+**Claude Code, declared in a repository.** Commit this as `.claude/settings.json` in a repository (merge it into the file if there is one) and everyone who works there gets the marketplace registered, with auto-update on, once they trust the folder:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "agent-review": {
+      "source": { "source": "github", "repo": "papamills86-moon/agent-review" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "agent-review@agent-review": true
+  }
+}
+```
+
+This does less than it looks like, on purpose: Claude Code does not let a repository install a plugin on someone's machine by itself.
+
+- **On your own machine**, the file registers the marketplace but does not fetch the plugin. Run this once per clone. From then on it loads at startup, and the marketplace is registered with auto-update on (an update arriving that way has not been watched happen yet):
+
+  ```bash
+  claude plugin install agent-review@agent-review --scope project
+  ```
+
+- **In Claude Code cloud sessions** (claude.ai/code), the file does nothing: a cloud session does not add the marketplaces a repository declares. Either add the plugin to your claude.ai account, or put these two lines in your cloud environment's setup script, which installs the current version from GitHub when each session starts (the commands were run in a cloud container and the skill loaded in the next session there; running them from a setup script has not been tried):
+
+  ```bash
+  claude plugin marketplace add papamills86-moon/agent-review || true
+  claude plugin install agent-review@agent-review || true
+  ```
+
+This repository carries the same `.claude/settings.json`, so a session here loads the published skill from `main`, not the copy in your working tree.
 
 **Any agent that reads Agent Skills**, with the cross-agent installer (it needs Node 22.20+ and asks which agents to install for). This command has not been tried against this repository yet; if it fails, copy the folder by hand as shown below:
 
@@ -38,7 +73,7 @@ Then ask your agent to review an idea, for example: "Run the agent review board 
 
 | Agent | Status |
 |-------|--------|
-| Claude Code | The full flow was run from the skill's script, by Claude Code following SKILL.md, to a finished prompt. The plugin passes `claude plugin validate`, and adding the marketplace from a local clone and installing it lists the `agent-review` skill. Installing from GitHub has not been tried |
+| Claude Code | The full flow was run from the skill's script, by Claude Code following SKILL.md, to a finished prompt. The plugin passes `claude plugin validate`. Adding the marketplace from GitHub and installing it was run with Claude Code 2.1.333 on Linux: a new session lists the `agent-review` skill and picks it for a review request |
 | Codex, GitHub Copilot (CLI and VS Code), Cursor, Gemini CLI, OpenCode, goose, Amp, Zed, Devin/Windsurf, Cline, Kilo | Not tried. Each vendor's current docs say it reads `SKILL.md` folders from the paths above and can run scripts |
 | claude.ai chat and Claude Desktop chat | Not supported yet: whether the chat sandbox has Node 20 is not documented |
 | Aider | Has no skill support |
@@ -64,6 +99,7 @@ Add a reviewer as a small Markdown file (an id, a name, tags and its instruction
 | `packages/agent-review/` | The CLI and the code the skill's script is built from |
 | `supabase/functions/_shared/` | The board itself: reviewers, board selection, model table, prompts and parsing, shared by everything above and by the web app |
 | `.claude-plugin/` | Claude Code plugin and marketplace manifests |
+| `.claude/settings.json` | Declares that marketplace and plugin for people working in this repository |
 | `src/`, `supabase/functions/*/`, `supabase/migrations/` | Legacy: the original hosted web app (React, Supabase Edge Functions). Nothing above needs it and there is no public instance. Running it means your own Supabase project and Anthropic key; see `CLAUDE.md` |
 | `eval/ideas/` | Five test ideas with the board each should get |
 

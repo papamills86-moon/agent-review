@@ -23,5 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
-.claude
+.claude/*
+!.claude/settings.json
 docs
