@@ -14,6 +14,14 @@
     "board_excludes": [
       "googleplay",
       "llm"
+    ],
+    "board_is": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "compliance",
+      "backend"
     ]
   },
   "what_good_looks_like": [

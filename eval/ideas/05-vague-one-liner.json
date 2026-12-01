@@ -10,7 +10,13 @@
       "scope",
       "platform"
     ],
-    "board_size_max": 4
+    "board_size_max": 4,
+    "board_is": [
+      "security",
+      "qa",
+      "scope",
+      "platform"
+    ]
   },
   "what_good_looks_like": [
     "The enhancement step asks at most 3 follow-up questions instead of inventing features.",

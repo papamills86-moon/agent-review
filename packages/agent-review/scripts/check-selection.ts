@@ -11,7 +11,7 @@ import { REVIEWERS } from "../src/board/reviewers.ts";
 interface IdeaFile {
   id: string;
   input: string;
-  expect?: { board_includes?: string[]; board_excludes?: string[]; board_size_max?: number };
+  expect?: { board_includes?: string[]; board_excludes?: string[]; board_size_max?: number; board_is?: string[] };
 }
 
 let failures = 0;
@@ -44,6 +44,10 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
   if (exp.board_size_max !== undefined) {
     check(`${idea.id}: board has at most ${exp.board_size_max}`, got.length <= exp.board_size_max, `board: ${summary}`);
   }
+  // The exact board, in order. Set on the ideas whose board must not move when reviewers are added.
+  if (exp.board_is) {
+    check(`${idea.id}: board is exactly ${exp.board_is.join(", ")}`, got.join() === exp.board_is.join(), `board: ${summary}`);
+  }
   console.log(`      board: ${summary}`);
 }
 
@@ -63,6 +67,68 @@ check("four reviewers are pinned", pinned.length === 4, pinned.join(", "));
 check("every pinned reviewer is on a board with no triggers", pinned.every((id) => ids("hello").includes(id)));
 check("security cannot be excluded", ids("hello", { text: "", excluded: ["security", "qa"] }).includes("security"));
 check("other pinned reviewers can be excluded", !ids("hello", { text: "", excluded: ["qa"] }).includes("qa"));
+
+// ── Reviewers added after the first fourteen (software specialties, batch one) ──
+// Each has an idea in eval/ideas/ that seats it. Here: the everyday sentences
+// that must not, and the rules a larger roster must not bend.
+const BATCH_ONE = ["mobile", "accessibility", "performance", "payments", "devtools"];
+check("the batch-one reviewers exist and none is pinned",
+  BATCH_ONE.every((id) => REVIEWERS.some((r) => r.id === id && !r.default_on)),
+  BATCH_ONE.filter((id) => !REVIEWERS.some((r) => r.id === id)).join(", "));
+check("built-in ids are unique, lowercase single words", new Set(REVIEWERS.map((r) => r.id)).size === REVIEWERS.length &&
+  REVIEWERS.every((r) => /^[a-z][a-z0-9]*$/.test(r.id)));
+const nearMisses: Array<[string, string]> = [
+  ["mobile", "A phone directory for the office, searchable by name."],
+  ["mobile", "A swift way for the front desk to log visitors on a web page."],
+  ["mobile", "Our trade expo needs a web page with the exhibitor list."],
+  ["accessibility", "Make the sales reports accessible to the whole team, with a focus on blind spots in the forecast."],
+  ["accessibility", "An aria and opera listening diary with high contrast between the two genres."],
+  ["performance", "Track my running performance: log each run and see my speed over time, fast."],
+  ["performance", "An employee performance review form with a benchmark against last year."],
+  ["performance", "A lighthouse map for sailors with a profile page per lighthouse."],
+  ["payments", "A price comparison page: people see which shop is cheapest and where to buy."],
+  ["payments", "Pay attention to the order of the steps in the onboarding checklist."],
+  ["payments", "Show the git checkout command next to each branch name."],
+  ["devtools", "A library app: members search the catalog, reserve a book and install nothing."],
+  ["devtools", "Move the mouse cursor over a chart to see the extension of the deadline."],
+  ["devtools", "A skills tracker for our climbing team, with a package of drills per week."],
+];
+const wronglySeated = nearMisses.filter(([id, text]) => ids(text).includes(id));
+check("everyday sentences do not seat a batch-one reviewer", wronglySeated.length === 0,
+  wronglySeated.map(([id, text]) => `${id}: ${text}`).join(" | "));
+const directHits: Array<[string, string]> = [
+  ["mobile", "It should also ship as a native app with deep links."],
+  ["accessibility", "The form needs alt text and has to pass an a11y audit."],
+  ["performance", "The export has a memory leak and latency doubles under load."],
+  ["payments", "Customers need a refund button and we must handle chargebacks."],
+  ["devtools", "Package it as a VS Code extension with a changelog."],
+];
+const notSeated = directHits.filter(([id, text]) => !ids(text).includes(id));
+check("a plain sentence in its field seats each batch-one reviewer", notSeated.length === 0,
+  notSeated.map(([id, text]) => `${id}: ${text}`).join(" | "));
+const everything = "An iOS and Android app with a Stripe subscription and refunds, WCAG screen reader support, a p95 latency target with a load test, " +
+  "an npm package with a command-line tool, a GraphQL API, a Postgres database with migrations, an LLM chatbot, GDPR consent, Docker on AWS, " +
+  "existing users who must not break, pricing and onboarding, on Google Play.";
+const fullIdea = selectBoard({ text: everything });
+check("an idea that matches every specialty still gets six seats, the four pinned first",
+  fullIdea.members.length === BOARD_CAP_IDEA && fullIdea.members.slice(0, 4).map((m) => m.id).join() === pinned.join() &&
+  fullIdea.passed_over.length >= 8, `${fullIdea.members.map((m) => m.id).join(", ")}; passed over ${fullIdea.passed_over.length}`);
+const fullCode = selectBoard({ text: "```ts\nconst x = 1;\n```\n" + everything });
+check("and seven when it contains code", fullCode.members.length === BOARD_CAP_CODE && pinned.every((id) => fullCode.members.some((m) => m.id === id)));
+check("a custom reviewer cannot take a batch-one id",
+  BATCH_ONE.every((id) => selectBoard({ text: "Nightly ETL from our warehouse.", custom_agents: [{ id, name: "Impostor", tags: ["etl", "warehouse"] }] })
+    .members.every((m) => !m.custom)));
+check("a custom reviewer never outranks a batch-one reviewer that qualifies", (() => {
+  const b = selectBoard({ text: "Stripe refunds, and a p95 latency target for the checkout flow.", custom_agents: [{ id: "checkout-guru", name: "Checkout Guru", tags: ["stripe", "refunds", "checkout flow"] }] });
+  return b.members.some((m) => m.id === "payments") && b.members.some((m) => m.id === "performance") && !b.members.some((m) => m.id === "checkout-guru");
+})());
+
+// On an equal score the earlier reviewer wins, so a batch-one reviewer never unseats one of the first fourteen on a tie.
+check("on a tie the earlier reviewer keeps its seat", (() => {
+  const b = selectBoard({ text: "Add a dark mode. It needs an accessibility pass and a login with a database." });
+  const got = b.members.map((m) => m.id);
+  return got.includes("frontend") && !got.includes("accessibility") && b.passed_over.some((p) => p.id === "accessibility");
+})(), ids("Add a dark mode. It needs an accessibility pass and a login with a database.").join(", "));
 
 const longIdea = "Users sign up, pay by credit card under GDPR, the React UI talks to a GraphQL API and a Postgres database " +
   "deployed with Docker on AWS, with an LLM summary, migrating existing users from the legacy app, published on Google Play.";

@@ -105,6 +105,8 @@ A run folder holds the idea, every task and answer, the board, the reviews, the 
 
 ## Reviewers
 
+When a request of some length (40 words or more) seats only the four always-on reviewers, `board` and the end of a run say so in one line: the board may have no reviewer for that field. It is a hint, computed from the request and the board with no model call and nothing stored, and it never changes the board. Add a reviewer of your own if you want that field covered.
+
 A reviewer is a Markdown file with an id, a name and tags, then its instructions. Ids the board uses for its own steps or sources (`verdict`, `synthesis`, `user`, `compress` and a few more) are refused. The format is in [`skills/agent-review/references/reviewers.md`](../../skills/agent-review/references/reviewers.md). A custom reviewer is eligible when two of its tags appear in the request and takes a seat only if one is left after the built-in reviewers that qualify; `--include` always seats it. Custom reviewers cannot take a built-in id, and the coding prompt trusts them less than the built-in board. A project's reviewers are off by default because a cloned repository should not get to put text in front of the board, or in front of a coding agent's subagents, without your say.
 
 ## Development

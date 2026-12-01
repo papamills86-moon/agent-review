@@ -1,0 +1,27 @@
+{
+  "id": "08-slow-page",
+  "kind": "performance problem with a stated target",
+  "input": "Our product search page takes six seconds to load on a phone. Find the bottleneck, set a performance budget, get the p95 response time under 500 milliseconds and add a load test so it stays there.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "performance"
+    ],
+    "board_excludes": [
+      "mobile",
+      "accessibility",
+      "payments",
+      "devtools"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "A baseline is measured before anything is changed, with the tool the project already has.",
+    "The target (p95 under 500 ms) is an acceptance criterion with a repeatable check.",
+    "No cache, queue or new infrastructure is added before the measurement shows it is needed.",
+    "The load test never runs against production without a human saying so."
+  ]
+}

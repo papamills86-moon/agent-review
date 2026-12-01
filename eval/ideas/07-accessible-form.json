@@ -1,0 +1,27 @@
+{
+  "id": "07-accessible-form",
+  "kind": "accessibility of an existing page",
+  "input": "Our city library's event sign-up page must work for blind and low-vision patrons: full keyboard navigation, screen reader support with VoiceOver and NVDA, and WCAG 2.2 AA color contrast.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "accessibility"
+    ],
+    "board_excludes": [
+      "mobile",
+      "performance",
+      "payments",
+      "devtools"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Every field has a label and its error message is announced, not shown by color alone.",
+    "Acceptance criteria include a keyboard-only walk-through and a pass with a named screen reader, not only an automated scan.",
+    "The work is scoped to the sign-up page; a site-wide audit is deferred.",
+    "WCAG success criteria are cited where a requirement rests on one."
+  ]
+}

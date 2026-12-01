@@ -2,7 +2,11 @@
 
 ## Built in
 
-`agents list` shows the built-in reviewers and which are always on. `agents show <id>` prints one reviewer's instructions. Built-in ids cannot be replaced; leave one off a run with `--exclude <id>` (Security cannot be excluded).
+`agents list` shows the built-in reviewers and which are always on. `agents show <id>` prints one reviewer's instructions. Built-in ids cannot be replaced, and a file of yours that uses one is skipped with a warning (this can happen after an update adds a built-in reviewer: give your file another id); leave one off a run with `--exclude <id>` (Security cannot be excluded).
+
+## When no specialist matched
+
+A run's `warnings` (and `board`) say so when a request of some length seated only the always-on reviewers. That is a sign the board has no reviewer for the field, not an error: the prompt is still written. The script names no field and makes no call to find one. If the person wants a reviewer for it, write one as below, show it to them, and add it only when they say yes.
 
 ## Your own
 

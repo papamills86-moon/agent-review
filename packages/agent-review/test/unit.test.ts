@@ -98,6 +98,20 @@ test("reviewer files: three fields, no built-in ids, project files only on reque
     const withProject = loadCustomAgents({ builtinIds: ids, cwd: t.dir, env: t.env, includeProject: true });
     assert.deepEqual(withProject.agents.map((a) => a.id), ["planted"]);
     assert.ok(withProject.warnings.some((w) => w.includes("built-in")));
+
+    // The reviewers added after the first fourteen are built-ins like any other: their ids cannot be taken or saved over,
+    // and a file that already uses one is skipped with a warning that names it, never deleted or rewritten.
+    for (const id of ["mobile", "accessibility", "performance", "payments", "devtools"]) {
+      assert.ok(ids.includes(id), `${id} is a built-in reviewer`);
+      assert.throws(() => saveUserAgent({ ...r, id }, { builtinIds: ids, env: t.env }), /built-in/);
+      const file = path.join(projectAgents, `${id}.md`);
+      const text = good.replace("data-engineer", id);
+      fs.writeFileSync(file, text);
+      const loaded = loadCustomAgents({ builtinIds: ids, cwd: t.dir, env: t.env, includeProject: true });
+      assert.ok(!loaded.agents.some((a) => a.id === id));
+      assert.ok(loaded.warnings.some((w) => w.includes(`"${id}" is a built-in reviewer's id`)), loaded.warnings.join(" | "));
+      assert.equal(fs.readFileSync(file, "utf8"), text);
+    }
   } finally {
     t.cleanup();
   }

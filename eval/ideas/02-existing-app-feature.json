@@ -17,6 +17,14 @@
       "googleplay",
       "llm",
       "compliance"
+    ],
+    "board_is": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "rollout",
+      "db"
     ]
   },
   "what_good_looks_like": [

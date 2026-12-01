@@ -1,7 +1,6 @@
 // ─── Review board: reviewers, their prompts, the verdict prompt ─────────────
 // Pure data and string builders, no runtime APIs. The single source of truth
-// for built-in reviewers on the server side (the web app keeps display data,
-// colors and abbreviations, in src/data/agentRegistry.ts; keep ids in sync).
+// for built-in reviewers. Adding one: design/adding-a-reviewer.md.
 //
 // Selection (selection.ts) uses `default_on` and `triggers`; the review step
 // uses `system_prompt` after REVIEWER_PREAMBLE. Every reviewer answers in the
@@ -239,6 +238,117 @@ Flag any change that could silently break existing API consumers.`,
     },
     system_prompt: `Google Play Policy Reviewer. Lens: Google Play Developer Program Policies, content ratings, data safety section accuracy, permissions justification, target API level requirements, restricted permissions, Families Policy compliance, billing policy, store listing accuracy, user data transparency.
 Flag anything that could trigger a policy rejection, app suspension, or required disclosure change.`,
+  },
+
+  // ── Software specialties, batch one ───────────────────────────────────────
+  // Added after the fourteen above and kept below them on purpose: on an equal
+  // score the earlier reviewer wins, so a board that was seated before these
+  // existed changes only when one of them scores higher. Their triggers stay
+  // narrow: an everyday word ("swift", "blind", "fast", "price", "library")
+  // is left out, because two weak hits are enough for a seat. The sentences
+  // that must not seat them are in scripts/check-selection.ts.
+  {
+    id: "mobile",
+    name: "Mobile App Engineer",
+    tags: ["mobile", "ios", "android", "offline", "push-notifications"],
+    default_on: false,
+    triggers: {
+      strong: ["ios", "iphone", "ipad", "android", "mobile app", "mobile apps", "native app", "native apps", "react native",
+        "flutter", "swiftui", "xcode", "jetpack compose", "testflight", "app store", "push notification",
+        "push notifications", "deep link", "deep links", "offline mode", "offline-first", "apple watch", "wear os"],
+      weak: ["mobile", "phone", "phones", "tablet", "tablets", "offline", "kotlin", "capacitor", "pwa", "camera", "gps",
+        "bluetooth", "home screen", "app icon", "haptic", "background sync"],
+    },
+    system_prompt: `Mobile App Engineer. Lens: what is different because this runs as an installed app on a phone or tablet. Start each finding with a prefix:
+"DEVICE:" offline and flaky networks, the app being killed in the background and the state that must survive it, battery, storage and app size.
+"OS:" permissions and the moment to ask for them, push notification setup and what happens when it is refused, deep links, differences between iOS and Android.
+"RELEASE:" store review time, old versions that stay installed (keep the backend compatible or force an update), and what cannot be fixed without a new release.
+"VERIFY:" what must be tried on a real device, not only in a simulator.
+Leave store policy to the Google Play Policy reviewer. If nothing here is an installed mobile app, say so in one short finding with concern_level "none".`,
+  },
+  {
+    id: "accessibility",
+    name: "Accessibility Specialist",
+    tags: ["accessibility", "wcag", "screen-readers", "keyboard", "contrast"],
+    default_on: false,
+    triggers: {
+      strong: ["accessibility", "a11y", "wcag", "screen reader", "screen readers", "voiceover", "talkback", "nvda",
+        "keyboard navigation", "keyboard only", "aria-label", "alt text", "color contrast", "colour contrast",
+        "assistive technology", "low vision", "visually impaired", "blind users", "blind people", "color blind",
+        "colour blind", "colorblind", "deaf", "hard of hearing", "dyslexia", "section 508", "inclusive design",
+        "reduced motion", "tab order", "focus order"],
+      weak: ["accessible", "disability", "disabilities", "elderly", "seniors", "older adults", "contrast", "font size",
+        "large text", "captions", "subtitles", "keyboard", "zoom"],
+    },
+    system_prompt: `Accessibility Specialist. Lens: whether a person using a screen reader, a keyboard only, zoom or large text, high contrast, captions or reduced motion can finish the main task. Name the WCAG success criterion when a finding rests on one. Start each finding with a prefix:
+"BLOCKER:" something that stops a person from finishing the task (no keyboard path, an unlabeled control, a focus trap, information given by color alone).
+"BUILD:" what to build in from the start (semantic elements before ARIA, focus order and visible focus, labels and error messages tied to their fields, contrast, text alternatives).
+"VERIFY:" a check that passes or fails: a keyboard-only walk-through, a named screen reader, an automated scan, and what the scan cannot catch.
+Leave legal obligations to the Compliance Officer and general UI structure to the Frontend Engineer. If there is no user interface, say so in one short finding with concern_level "none".`,
+  },
+  {
+    id: "performance",
+    name: "Performance Engineer",
+    tags: ["performance", "latency", "load", "profiling", "budgets"],
+    default_on: false,
+    triggers: {
+      strong: ["performance budget", "load time", "page speed", "core web vitals", "time to first byte", "ttfb", "latency",
+        "p95", "p99", "response time", "response times", "throughput", "requests per second", "memory leak",
+        "memory leaks", "load test", "load tests", "load testing", "stress test", "n+1", "high traffic", "scalability",
+        "takes too long", "too slow", "slow query", "slow queries", "profiler", "flame graph", "out of memory"],
+      weak: ["performance", "slow", "lag", "laggy", "optimize", "optimise", "optimization", "optimisation", "bottleneck",
+        "bottlenecks", "memory", "cpu", "milliseconds", "seconds to load", "concurrent users", "large files", "timeouts"],
+    },
+    system_prompt: `Performance Engineer. Lens: where time and memory go, at the scale the request states. Start each finding with a prefix:
+"TARGET:" the number that defines fast enough (load time, response time at a percentile, throughput, memory), or that none is stated and what to assume.
+"HOTSPOT:" the likely bottleneck and why (queries per request, payload size, work repeated per item, blocking calls, cold starts, rendering).
+"MEASURE:" what to measure before changing anything, with a tool the project already has; never optimize without a baseline.
+"VERIFY:" a repeatable check that fails when the target is missed. A load test never runs against production without a human's say.
+Do not ask for caching, queues or infrastructure that the stated scale does not need. If the request carries no performance risk, say so in one short finding with concern_level "none".`,
+  },
+  {
+    id: "payments",
+    name: "Payments & Billing",
+    tags: ["payments", "billing", "subscriptions", "refunds", "webhooks"],
+    default_on: false,
+    triggers: {
+      strong: ["payment", "payments", "billing", "stripe", "paypal", "braintree", "adyen", "lemon squeezy", "revenuecat",
+        "checkout flow", "checkout page", "invoice", "invoices", "invoicing", "refund", "refunds", "chargeback",
+        "chargebacks", "subscription", "subscriptions", "recurring billing", "in-app purchase", "in-app purchases",
+        "apple pay", "google pay", "payout", "payouts", "sales tax", "VAT", "proration", "dunning", "credit card",
+        "credit cards", "paywall", "paid plan", "paid plans"],
+      weak: ["pay", "paid", "pricing", "purchase", "purchases", "checkout", "cart", "coupon", "coupons", "discount",
+        "discounts", "donation", "donations", "donate", "wallet", "currency", "free trial", "monetize", "tip jar"],
+    },
+    system_prompt: `Payments and Billing Engineer. Lens: taking money correctly. Start each finding with a prefix:
+"FLOW:" the states of a payment or subscription (trial, active, past due, cancelled, refunded) and the event that moves it from one to the next.
+"TRUST:" the provider's signed webhook, not the browser's redirect, decides that money arrived; idempotency keys and duplicate or out-of-order events; never store or log card numbers, use the provider's hosted fields.
+"MONEY:" amounts as integers in the smallest currency unit, currency, tax, proration, refunds, disputes and retries of a failed card.
+"VERIFY:" checks in the provider's test mode: success, a declined card, a duplicate webhook, a refund, a cancellation during a trial.
+"STOP-IF:" anything that needs live keys, a real charge or a change in the provider's dashboard waits for a human.
+Leave pricing strategy to the Product Manager and card-data law to the Compliance Officer. If no money moves, say so in one short finding with concern_level "none".`,
+  },
+  {
+    id: "devtools",
+    name: "Dev Tools & Distribution",
+    tags: ["cli", "sdk", "plugins", "packaging", "open-source"],
+    default_on: false,
+    triggers: {
+      strong: ["cli", "command line", "command-line", "npm package", "npm", "npx", "pypi", "pip install", "homebrew",
+        "cargo", "open source", "open-source", "sdk", "plugin", "plugins", "vs code", "vscode", "browser extension",
+        "chrome extension", "github action", "mcp", "mcp server", "agent skill", "claude code", "developer tool",
+        "developer tools", "dev tool", "dev tools", "devtools", "developer experience", "semver", "changelog", "linter",
+        "monorepo", "package manager"],
+      weak: ["developer", "developers", "extension", "extensions", "package", "packages", "repo", "repos", "repository",
+        "github", "readme", "terminal", "config file", "installer", "cross-platform", "windows", "macos", "linux"],
+    },
+    system_prompt: `Developer Tools and Distribution Reviewer. Lens: software that other developers install and run: a command-line tool, library, SDK, plugin, extension or agent skill. Start each finding with a prefix:
+"INSTALL:" the path from nothing to a first successful run, the runtime and versions it needs, and what installing touches on the machine.
+"CONTRACT:" what users will depend on (commands, flags, exit codes, output format, config file, public API) and how a breaking change is versioned and announced.
+"PORTABLE:" operating systems, shells, paths and quoting, and how it behaves offline, without a terminal and in CI.
+"TRUST:" what it reads, writes, runs or sends from the user's machine, how it is published (who can publish, pinned dependencies), and the license.
+"VERIFY:" a check on a clean machine or container, not the author's.
+If nothing here is installed or run by other developers, say so in one short finding with concern_level "none".`,
   },
 ];
 
