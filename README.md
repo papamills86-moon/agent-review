@@ -59,7 +59,7 @@ This repository carries the same `.claude/settings.json`, so a session here load
 npx skills add papamills86-moon/agent-review --skill agent-review
 ```
 
-**By hand** (always works): copy the folder into the skills folder your agent reads.
+**By hand**: copy the folder into the skills folder your agent reads.
 
 ```bash
 git clone https://github.com/papamills86-moon/agent-review.git
@@ -73,7 +73,7 @@ Then ask your agent to review an idea, for example: "Run the agent review board 
 
 | Agent | Status |
 |-------|--------|
-| Claude Code | The full flow was run from the skill's script, by Claude Code following SKILL.md, to a finished prompt. The plugin passes `claude plugin validate`. Adding the marketplace from GitHub and installing it was run with Claude Code 2.1.333 on Linux: a new session lists the `agent-review` skill and picks it for a review request |
+| Claude Code | The full flow was run from the skill's script, by Claude Code following SKILL.md, to a finished prompt. The plugin passes `claude plugin validate`. Adding the marketplace from GitHub and installing it (2026-11-30, Claude Code 2.1.333 on Linux) puts the skill in place, its script runs, and a new session lists the `agent-review` skill and picks it for a review request. A copy of the skill folder placed by hand also runs |
 | Codex, GitHub Copilot (CLI and VS Code), Cursor, Gemini CLI, OpenCode, goose, Amp, Zed, Devin/Windsurf, Cline, Kilo | Not tried. Each vendor's current docs say it reads `SKILL.md` folders from the paths above and can run scripts |
 | claude.ai chat and Claude Desktop chat | Not supported yet: whether the chat sandbox has Node 20 is not documented |
 | Aider | Has no skill support |
