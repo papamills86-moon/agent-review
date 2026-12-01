@@ -41,6 +41,8 @@ const again = (store: RunStore) => {
 test("masking leaves run ids, paths and reviewer ids alone, and still hides keys", () => {
   const own = [
     "20261129-215747Z-build-a-task-manager-for-small-9d4a",
+    "2026-12-01-task-manager-teams",
+    "2026-12-01-risk-desk-task-mask-2",
     "/home/me/flask-inventory-management/.agent-review/runs/20261129-215747Z-idea-9d4a",
     "risk-assessment-specialist",
     "node '/x/desk-booking-tool-for-offices/skills/agent-review/scripts/agent-review.mjs' next",
@@ -70,7 +72,7 @@ test("a run id is always something masking leaves alone, even when the idea star
   const id = newRunId(`${key} is my key, build an app with it`);
   assert.ok(isRedactionSafe(id), id);
   assert.ok(!id.toLowerCase().includes("abcdef0123456789"), id);
-  assert.match(newRunId("Build a task manager for small teams"), /-build-a-task-manager-for-small-[0-9a-f]{4}$/);
+  assert.match(newRunId("Build a task manager for small teams"), /^\d{4}-\d{2}-\d{2}-task-manager-teams$/);
 });
 
 test("a run in a folder and with an idea that contain 'sk-' is printed, found and continued under its real path", () => {
@@ -84,7 +86,7 @@ test("a run in a folder and with an idea that contain 'sk-' is printed, found an
     const s = start.json();
     const run = String(s.run);
     assert.ok(fs.existsSync(path.join(run, "run.json")), `the printed run folder exists: ${run}`);
-    assert.match(path.basename(run), /build-a-task-manager-for-small/);
+    assert.match(path.basename(run), /^\d{4}-\d{2}-\d{2}-task-manager-teams$/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(run, "run.json"), "utf8")).id, path.basename(run));
     for (const task of s.tasks as Array<{ task_file: string }>) assert.ok(fs.existsSync(task.task_file), task.task_file);
     assert.ok(String(s.next_command).includes(run), String(s.next_command));

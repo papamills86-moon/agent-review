@@ -11,8 +11,9 @@ const SKILL_HELP = `agent-review (skill build) ${VERSION}
 Runs the review board inside a coding agent. This build calls no model and
 reads no key: the agent answers each task file with its own model.
 
-  start [--file idea.md] [--no-enhance] [--no-ask] [--include ids] [--exclude ids]
-        [--project-agents] [--runs-dir DIR]     Create a run; prints the first step as JSON
+  start [--title "a few words"] [--file idea.md] [--no-enhance] [--no-ask]
+        [--include ids] [--exclude ids] [--project-agents] [--runs-dir DIR]
+                                                Create a run; prints the first step as JSON
   next <run> [--project-agents]                 Read written answers; prints the next step
   answer <run> --file answers.json | --skip     Record the person's answers to the questions
   retry <run>                                   Give the unfinished steps of a failed run fresh tries
@@ -22,7 +23,8 @@ reads no key: the agent answers each task file with its own model.
   runs list | show <run>
   doctor
 
-<run> is a run folder, its id, or "last". Runs live in ./.agent-review/runs/.
+<run> is a run folder, its id, or "last". Runs live in ./.agent-review/runs/,
+in a folder named by the date and --title (two to four words for the idea).
 start, next, answer, retry and regenerate print one JSON object, also when
 they exit 1 (failed) or 4 (blocked); the commands in it carry the flags the
 run needs, and a failed step has retry_command only when a retry can help.

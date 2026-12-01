@@ -3193,18 +3193,44 @@ var RunError = class extends Error {
     this.name = "RunError";
   }
 };
-function slugify(text) {
-  const slug = text.toLowerCase().normalize("NFKD").replace(/[^\x20-\x7e]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").split("-").slice(0, 6).join("-").slice(0, 40).replace(/-+$/g, "");
-  return slug || "idea";
+var TITLE_MAX_CHARS = 24;
+var TITLE_MAX_WORDS = 4;
+var FILLER = new Set(
+  "a an the this that these those and or but nor so if then than as at by for from in into of off on onto out over to up with without via per about i me my mine we us our ours you your yours he she it its they them their who whom whose which what when where why how is am are was were be been being do does did done have has had having will would shall should can could may might must not no yes also just only very really more most some any each every all both either such own same other another there here want wants wanted need needs needed like likes please help let lets get gets got see seeing make makes making made build builds building built create creates creating created add adds adding added implement implements implementing implemented write writes writing use uses using used new simple basic small little better best good great nice able way thing things something anything idea ideas app apps application allow allows allowing give gives given try trying named called few many lot lots one".split(" ")
+);
+function words(text) {
+  return text.toLowerCase().normalize("NFKD").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "").replace(/n't\b/g, "").replace(/'[a-z]{0,2}\b/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+}
+function fit(list) {
+  const kept = [];
+  let length = 0;
+  for (const w of list) {
+    if (kept.length === TITLE_MAX_WORDS) break;
+    const next = length + w.length + (kept.length ? 1 : 0);
+    if (next > TITLE_MAX_CHARS) {
+      if (!kept.length) kept.push(w.slice(0, TITLE_MAX_CHARS));
+      break;
+    }
+    kept.push(w);
+    length = next;
+  }
+  return kept.join("-");
+}
+function titleSlug(text, keepAll = false) {
+  const all = words(text.slice(0, 2e3));
+  if (keepAll) return fit(all);
+  const telling = all.filter((w) => !FILLER.has(w) && !/^\d+$/.test(w));
+  return fit(telling.length ? telling : all);
 }
 function withoutKeyWords(idea) {
   return redact(idea).split(/\s+/).filter((w) => !w.includes(REDACTION_MARK) && !/sk-[A-Za-z0-9_-]{20,}/.test(w)).join(" ");
 }
-function newRunId(idea, now = /* @__PURE__ */ new Date()) {
-  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z").replace("T", "-");
-  const tail = crypto.randomBytes(2).toString("hex");
-  const id = `${stamp}-${slugify(withoutKeyWords(idea))}-${tail}`;
-  return isRedactionSafe(id) ? id : `${stamp}-idea-${tail}`;
+function newRunId(idea, now = /* @__PURE__ */ new Date(), title = "") {
+  const two = (x) => String(x).padStart(2, "0");
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const slug = titleSlug(withoutKeyWords(title), true) || titleSlug(withoutKeyWords(idea)) || "idea";
+  const id = `${day}-${slug}`;
+  return isRedactionSafe(id) ? id : `${day}-idea`;
 }
 var AGENT_ID = /^[a-z][a-z0-9-]{0,63}$/;
 function idList(value) {
@@ -3216,7 +3242,7 @@ function oneLine(value, max) {
   const flat = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   return flat.length > max ? flat.slice(0, max) + "\u2026" : flat;
 }
-var RUN_ID_RE = /^\d{8}-\d{6}Z-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{4}$/;
+var RUN_ID_RE = /^(?=.{1,80}$)(?:\d{4}-\d{2}-\d{2}|\d{8}-\d{6}Z)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 var ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 function refuseLinksBelow(base, target) {
   const from = path.resolve(base);
@@ -3381,9 +3407,8 @@ var RunStore = class _RunStore {
     const root = path.resolve(runsDir);
     fs.mkdirSync(root, { recursive: true });
     writeIgnoreFile(path.join(root, ".gitignore"));
-    const id = newRunId(idea);
+    const id = claimRunFolder(root, newRunId(idea, /* @__PURE__ */ new Date(), init.title ?? ""));
     const store = new _RunStore(path.join(root, id));
-    fs.mkdirSync(store.dir, { recursive: false });
     writeIgnoreFile(path.join(store.dir, ".gitignore"));
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const meta = {
@@ -3402,6 +3427,20 @@ var RunStore = class _RunStore {
     return store;
   }
 };
+var MAX_SAME_NAME = 500;
+function claimRunFolder(root, wanted) {
+  for (let n2 = 1; n2 <= MAX_SAME_NAME; n2++) {
+    const id = n2 === 1 ? wanted : `${wanted}-${n2}`;
+    if (!RUN_ID_RE.test(id) || !isRedactionSafe(id)) continue;
+    try {
+      fs.mkdirSync(path.join(root, id), { recursive: false });
+      return id;
+    } catch (err2) {
+      if (err2.code !== "EEXIST") throw err2;
+    }
+  }
+  throw new RunError(`${root} already holds ${MAX_SAME_NAME} runs named ${wanted}. Start the run with another --title, or clear old runs.`);
+}
 var TIME_SLACK_MS = 5e3;
 var FILE_LAG_MS = 60 * 1e3;
 function latestRun(runsDir, now = /* @__PURE__ */ new Date()) {
@@ -4282,6 +4321,7 @@ var VERSION = true ? "0.1.0" : "0.0.0-dev";
 var HARNESS_ATTEMPTS = 3;
 var RUN_OPTIONS = {
   file: { type: "string", short: "f" },
+  title: { type: "string" },
   "no-enhance": { type: "boolean" },
   ask: { type: "boolean" },
   "no-ask": { type: "boolean" },
@@ -4327,8 +4367,8 @@ function loadRunAgents(options) {
   if (options.projectAgents) options.projectAgentIds = loaded.agents.filter((a) => a.source === "project").map((a) => a.id);
   return loaded.agents;
 }
-function createRun(idea, mode, options, runsDir) {
-  return RunStore.create(runsDir, idea, { mode, options, toolVersion: VERSION });
+function createRun(idea, mode, options, runsDir, title) {
+  return RunStore.create(runsDir, idea, { mode, options, toolVersion: VERSION, title });
 }
 function usageLines(store) {
   const s = summarizeUsage(readUsage(store));
@@ -4454,7 +4494,7 @@ async function cmdStart(argv) {
   const options = runOptions(values, true, loaded.config.projectAgents === true);
   const agents = loadRunAgents(options);
   checkBoardFlags(options, agents);
-  const store = createRun(idea, "harness", options, runsDirFrom(values["runs-dir"]));
+  const store = createRun(idea, "harness", options, runsDirFrom(values["runs-dir"]), values.title);
   return printStep(store, { projectAgents: options.projectAgents });
 }
 async function cmdNext(argv) {
@@ -4774,6 +4814,7 @@ your key is read locally and sent only to the model provider.
 
 Your own key (Anthropic):
   run "<idea>" | --file idea.md | -      Review an idea and write the prompt (prints it)
+      --title "a few words"              Name the run folder (default: from the idea's own words)
       --no-enhance                       Skip the refine-and-ask step
       --ask / --no-ask                   Ask the follow-up questions (default: when on a terminal)
       --include ids  --exclude ids       Force reviewers on or off (comma-separated)
@@ -4892,8 +4933,9 @@ var SKILL_HELP = `agent-review (skill build) ${VERSION}
 Runs the review board inside a coding agent. This build calls no model and
 reads no key: the agent answers each task file with its own model.
 
-  start [--file idea.md] [--no-enhance] [--no-ask] [--include ids] [--exclude ids]
-        [--project-agents] [--runs-dir DIR]     Create a run; prints the first step as JSON
+  start [--title "a few words"] [--file idea.md] [--no-enhance] [--no-ask]
+        [--include ids] [--exclude ids] [--project-agents] [--runs-dir DIR]
+                                                Create a run; prints the first step as JSON
   next <run> [--project-agents]                 Read written answers; prints the next step
   answer <run> --file answers.json | --skip     Record the person's answers to the questions
   retry <run>                                   Give the unfinished steps of a failed run fresh tries
@@ -4903,7 +4945,8 @@ reads no key: the agent answers each task file with its own model.
   runs list | show <run>
   doctor
 
-<run> is a run folder, its id, or "last". Runs live in ./.agent-review/runs/.
+<run> is a run folder, its id, or "last". Runs live in ./.agent-review/runs/,
+in a folder named by the date and --title (two to four words for the idea).
 start, next, answer, retry and regenerate print one JSON object, also when
 they exit 1 (failed) or 4 (blocked); the commands in it carry the flags the
 run needs, and a failed step has retry_command only when a retry can help.

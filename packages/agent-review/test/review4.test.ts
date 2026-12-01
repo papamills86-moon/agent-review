@@ -53,8 +53,8 @@ test("an sk- key in lower-case groups or without a digit is masked where it stan
 
 test("no word with the key form reaches the run id, masked or not", () => {
   for (const key of [UUID_KEY, GROUPS_KEY, NO_DIGIT_KEY, "sk-abcdefghijklmnopqrstuvwxyz"]) {
-    const id = newRunId(`${key} is our tracing key. Add tracing to the support bot.`, new Date("2026-11-30T10:00:00Z"));
-    assert.match(id, /^20261130-100000Z-is-our-tracing-key-add-tracing-[0-9a-f]{4}$/, id);
+    const id = newRunId(`${key} is our tracing key. Add tracing to the support bot.`, new Date(2026, 10, 30, 10));
+    assert.equal(id, "2026-11-30-tracing-key-tracing", id);
   }
 });
 

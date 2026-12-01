@@ -50,22 +50,73 @@ export class RunError extends Error {
   }
 }
 
-function slugify(text: string): string {
-  const slug = text
+/** The longest title part of a run id, and the most words in it. A run folder's name is typed, printed in every command and shown in file trees. */
+const TITLE_MAX_CHARS = 24;
+const TITLE_MAX_WORDS = 4;
+
+/**
+ * Words that say nothing about which idea a run was for: grammar, and the words every request is
+ * phrased with ("build", "want", "please", "app"). Left out of a folder name that has room for four words.
+ */
+const FILLER = new Set(
+  (
+    "a an the this that these those and or but nor so if then than as at by for from in into of off on onto out over to up with without via per about " +
+    "i me my mine we us our ours you your yours he she it its they them their who whom whose which what when where why how " +
+    "is am are was were be been being do does did done have has had having will would shall should can could may might must " +
+    "not no yes also just only very really more most some any each every all both either such own same other another there here " +
+    "want wants wanted need needs needed like likes please help let lets get gets got see seeing make makes making made build builds building built " +
+    "create creates creating created add adds adding added implement implements implementing implemented write writes writing use uses using used " +
+    "new simple basic small little better best good great nice able way thing things something anything idea ideas app apps application " +
+    "allow allows allowing give gives given try trying named called few many lot lots one"
+  ).split(" "),
+);
+
+function words(text: string): string[] {
+  return text
     .toLowerCase()
     .normalize("NFKD")
+    // A line break or a tab ends a word; any other character outside ASCII is dropped (an accent leaves its letter).
+    .replace(/\s+/g, " ")
     .replace(/[^\x20-\x7e]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .split("-")
-    .slice(0, 6)
-    .join("-")
-    .slice(0, 40)
-    .replace(/-+$/g, "");
-  return slug || "idea";
+    // "user's" is "user", "I'd" is "i" and "doesn't" is "does", not a stray "s", "d" or "doesn".
+    .replace(/n't\b/g, "")
+    .replace(/'[a-z]{0,2}\b/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
-/** The idea without any word redact() masked something in, and without any word that has the generic key form at all. */
+/** The first words that fit: at most TITLE_MAX_WORDS, at most TITLE_MAX_CHARS with their hyphens, never a word cut in the middle unless it is the only one. */
+function fit(list: string[]): string {
+  const kept: string[] = [];
+  let length = 0;
+  for (const w of list) {
+    if (kept.length === TITLE_MAX_WORDS) break;
+    const next = length + w.length + (kept.length ? 1 : 0);
+    if (next > TITLE_MAX_CHARS) {
+      if (!kept.length) kept.push(w.slice(0, TITLE_MAX_CHARS));
+      break;
+    }
+    kept.push(w);
+    length = next;
+  }
+  return kept.join("-");
+}
+
+/**
+ * A short title for a run folder, from the text alone: the first few words that carry meaning.
+ * "Build a task manager for small teams" is "task-manager-small-teams". No model is asked; a
+ * title someone chose (--title) is passed with `keepAll` and keeps every word.
+ */
+export function titleSlug(text: string, keepAll = false): string {
+  // The start of a request names it; a long spec's later pages do not.
+  const all = words(text.slice(0, 2000));
+  if (keepAll) return fit(all);
+  const telling = all.filter((w) => !FILLER.has(w) && !/^\d+$/.test(w));
+  // A request made only of filler ("make it better") still gets its own words rather than nothing.
+  return fit(telling.length ? telling : all);
+}
+
+/** The text without any word redact() masked something in, and without any word that has the generic key form at all. */
 function withoutKeyWords(idea: string): string {
   return redact(idea)
     .split(/\s+/)
@@ -73,15 +124,22 @@ function withoutKeyWords(idea: string): string {
     .join(" ");
 }
 
-export function newRunId(idea: string, now: Date = new Date()): string {
-  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z").replace("T", "-");
-  const tail = crypto.randomBytes(2).toString("hex");
+/**
+ * The id of a new run, which is also its folder name: the local date and a short title, such as
+ * "2026-12-01-task-manager-small-teams". The title is the one given (--title) or, without one, the
+ * idea's own first telling words; with neither it is "idea". RunStore.create() adds "-2", "-3", ...
+ * when the folder exists already. The exact time is in run.json (created_at), not in the name.
+ */
+export function newRunId(idea: string, now: Date = new Date(), title = ""): string {
+  const two = (x: number): string => String(x).padStart(2, "0");
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   // The id names a folder and is printed in every command, so no part of a key may reach it. That is
-  // decided on the idea itself, where case and separators are intact: a slug is lower case and joined
+  // decided on the text itself, where case and separators are intact: a slug is lower case and joined
   // by hyphens, and a key in that form is no longer recognizable.
-  const id = `${stamp}-${slugify(withoutKeyWords(idea))}-${tail}`;
+  const slug = titleSlug(withoutKeyWords(title), true) || titleSlug(withoutKeyWords(idea)) || "idea";
+  const id = `${day}-${slug}`;
   // And the finished id must be something redact() never rewrites, or printed commands would not find the folder.
-  return isRedactionSafe(id) ? id : `${stamp}-idea-${tail}`;
+  return isRedactionSafe(id) ? id : `${day}-idea`;
 }
 
 /** The shape of every reviewer id. Ids read back from a run folder are checked against it before they are used or printed. */
@@ -101,8 +159,12 @@ export function oneLine(value: unknown, max: number): string {
   return flat.length > max ? flat.slice(0, max) + "…" : flat;
 }
 
-/** The ids this tool makes: a UTC stamp, a slug, four hex digits. */
-export const RUN_ID_RE = /^\d{8}-\d{6}Z-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{4}$/;
+/**
+ * The ids this tool makes: a date and a short title ("2026-12-01-task-manager", with "-2" and up when
+ * the name was taken). Runs made before the names were shortened carry a UTC stamp, a longer slug and four hex digits
+ * ("20261129-215747Z-build-a-task-manager-for-small-9d4a") and are still read.
+ */
+export const RUN_ID_RE = /^(?=.{1,80}$)(?:\d{4}-\d{2}-\d{2}|\d{8}-\d{6}Z)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The created_at this tool writes (Date.prototype.toISOString). */
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
@@ -292,14 +354,13 @@ export class RunStore {
     return next;
   }
 
-  static create(runsDir: string, idea: string, init: { mode: RunMode; options: RunOptions; toolVersion: string }): RunStore {
+  static create(runsDir: string, idea: string, init: { mode: RunMode; options: RunOptions; toolVersion: string; title?: string }): RunStore {
     const root = path.resolve(runsDir);
     fs.mkdirSync(root, { recursive: true });
     // Runs hold the idea text and every review: keep them out of git unless the person opts in.
     writeIgnoreFile(path.join(root, ".gitignore"));
-    const id = newRunId(idea);
+    const id = claimRunFolder(root, newRunId(idea, new Date(), init.title ?? ""));
     const store = new RunStore(path.join(root, id));
-    fs.mkdirSync(store.dir, { recursive: false });
     // The run ignores itself too: a project may have committed its own runs/.gitignore, and that one is not ours to change.
     writeIgnoreFile(path.join(store.dir, ".gitignore"));
     const now = new Date().toISOString();
@@ -320,6 +381,28 @@ export class RunStore {
     if (idea.trim()) store.writeText("idea.md", idea.trim() + "\n");
     return store;
   }
+}
+
+/** How many runs one day can hold under one title before the tool stops counting. */
+const MAX_SAME_NAME = 500;
+
+/**
+ * Makes the run's folder and returns the id it got: the wanted one, or the first of "-2", "-3", ...
+ * that is free. mkdir fails on a name that exists (a folder, a file or a link), so two commands
+ * started together never share a folder.
+ */
+function claimRunFolder(root: string, wanted: string): string {
+  for (let n = 1; n <= MAX_SAME_NAME; n++) {
+    const id = n === 1 ? wanted : `${wanted}-${n}`;
+    if (!RUN_ID_RE.test(id) || !isRedactionSafe(id)) continue;
+    try {
+      fs.mkdirSync(path.join(root, id), { recursive: false });
+      return id;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
+  }
+  throw new RunError(`${root} already holds ${MAX_SAME_NAME} runs named ${wanted}. Start the run with another --title, or clear old runs.`);
 }
 
 /** Rounding on the clock. */

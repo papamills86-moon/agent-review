@@ -119,6 +119,8 @@ test("masking no longer depends on a capital letter or on what the key is glued 
 test("the tool's own names are still left alone, also inside JSON and after an escape", () => {
   const own = [
     "20261129-215747Z-build-a-task-manager-for-small-9d4a",
+    "2026-12-01-task-manager-teams",
+    "2026-12-01-risk-desk-task-mask-2",
     "/home/me/flask-inventory-management/.agent-review/runs/20261129-215747Z-idea-9d4a",
     "/srv/task-550e8400-e29b-41d4-a716-446655440000/.agent-review/runs",
     "risk-assessment-specialist",
@@ -162,10 +164,12 @@ test("no part of a key in the idea reaches the run folder's name", () => {
     assert.ok(isRedactionSafe(id), id);
   }
   // The words around the key still name the run.
-  assert.match(newRunId(`${GHP} is my deploy token, build a release script`), /-is-my-deploy-token-build-a-[0-9a-f]{4}$/);
-  assert.match(newRunId("Build a task manager for small teams"), /-build-a-task-manager-for-small-[0-9a-f]{4}$/);
+  assert.match(newRunId(`${GHP} is my deploy token, build a release script`), /^\d{4}-\d{2}-\d{2}-deploy-token-release$/);
+  assert.match(newRunId("Build a task manager for small teams"), /^\d{4}-\d{2}-\d{2}-task-manager-teams$/);
+  // A key given as the title is kept out the same way, and the idea names the run instead.
+  assert.match(newRunId("Build a task manager for small teams", new Date(), GHP), /^\d{4}-\d{2}-\d{2}-task-manager-teams$/);
   // A slug that would itself look like a key falls back to a neutral id.
-  assert.match(newRunId("fix task 0123456789abcdef0123 today"), /Z-idea-[0-9a-f]{4}$/);
+  assert.match(newRunId("sk 0123456789abcdef0123"), /^\d{4}-\d{2}-\d{2}-idea$/);
 });
 
 test("API mode: a key on its own line in an answer or a review is not stored and not sent to the model", async () => {

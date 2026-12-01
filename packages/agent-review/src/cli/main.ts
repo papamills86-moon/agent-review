@@ -21,6 +21,7 @@ your key is read locally and sent only to the model provider.
 
 Your own key (Anthropic):
   run "<idea>" | --file idea.md | -      Review an idea and write the prompt (prints it)
+      --title "a few words"              Name the run folder (default: from the idea's own words)
       --no-enhance                       Skip the refine-and-ask step
       --ask / --no-ask                   Ask the follow-up questions (default: when on a terminal)
       --include ids  --exclude ids       Force reviewers on or off (comma-separated)
