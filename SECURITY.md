@@ -12,7 +12,7 @@ The parts people install and run on their own machine are in scope:
 
 - the skill (`skills/agent-review/`) and its bundled script,
 - the command-line tool (`packages/agent-review/`),
-- the board logic both are built from (`supabase/functions/_shared/`).
+- the board logic both are built from (`packages/agent-review/src/board/`).
 
 Reports that are especially useful:
 
@@ -20,8 +20,6 @@ Reports that are especially useful:
 - the skill's script making a network call or reading a key (it is built to do neither),
 - text in an idea, a reviewer file, a model answer or a run folder that gets the tool to write outside its run folder, turn on a project's reviewers without `--project-agents`, or remove the fixed safety rules from the finished prompt,
 - a printed command that runs something else when pasted into a shell.
-
-The hosted web app (`src/`, `supabase/functions/*/`) is the project's original form and is kept for reference. Reports about its code are welcome; there is no public instance to test against, so please do not probe one.
 
 ## Known limits
 
