@@ -57,6 +57,7 @@ agent-review-board run --file idea.md --out prompt.md
 
 | Flag | Effect |
 |------|--------|
+| `--title "<a few words>"` | Name the run folder yourself (`run` and `start`). Without it the folder is named from the idea's own first telling words |
 | `--no-enhance` | Skip the refine-and-ask step and review the idea as written |
 | `--ask` / `--no-ask` | Ask the follow-up questions or carry them into the prompt as open assumptions (default: ask when on a terminal) |
 | `--include ids`, `--exclude ids` | Force reviewers on or off (comma-separated; Security cannot be excluded) |
@@ -99,7 +100,7 @@ Models come from the board's shared table: Haiku 5.5 for the reviewers and small
 | Config | `$AGENT_REVIEW_HOME/config.json`, else `$XDG_CONFIG_HOME/agent-review/`, else `%APPDATA%\agent-review\` on Windows, else `~/.config/agent-review/` |
 | Your reviewers | `agents/` next to the config |
 | A project's reviewers | `.agent-review/agents/` in the project (used only with `--project-agents`) |
-| Runs | `.agent-review/runs/<id>/` in the folder you run from (`--runs-dir` or `AGENT_REVIEW_RUNS_DIR` to move them). Every run folder gets its own `.gitignore` of `*` (and `runs/` gets one when it has none), so runs stay out of git unless you delete those files |
+| Runs | `.agent-review/runs/<id>/` in the folder you run from (`--runs-dir` or `AGENT_REVIEW_RUNS_DIR` to move them). The id is the date and a short title, such as `2026-12-01-task-manager-teams`: at most four words and 24 characters, taken from `--title` or from the idea, with `-2`, `-3` added when the name is taken that day. Every run folder gets its own `.gitignore` of `*` (and `runs/` gets one when it has none), so runs stay out of git unless you delete those files |
 
 A run folder holds the idea, every task and answer, the board, the reviews, the verdict, the brief and `prompt.md`. Delete a run folder to delete everything about that run.
 

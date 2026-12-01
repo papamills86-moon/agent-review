@@ -221,7 +221,7 @@ export async function cmdRun(argv: string[]): Promise<number> {
   checkBoardFlags(options, loadRunAgents(options));
   // Resolve the key before the run exists: a missing key command or a malformed key leaves nothing behind.
   const clientInfo = makeClient(loaded);
-  const store = RunStore.create(runsDirFrom(values["runs-dir"]), idea, { mode: "api", options, toolVersion: VERSION });
+  const store = RunStore.create(runsDirFrom(values["runs-dir"]), idea, { mode: "api", options, toolVersion: VERSION, title: values.title });
   return executeApi(store, { ...flags, clientInfo });
 }
 

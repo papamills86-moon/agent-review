@@ -23,6 +23,7 @@ const HARNESS_ATTEMPTS = 3;
 
 export const RUN_OPTIONS = {
   file: { type: "string", short: "f" },
+  title: { type: "string" },
   "no-enhance": { type: "boolean" },
   ask: { type: "boolean" },
   "no-ask": { type: "boolean" },
@@ -85,8 +86,8 @@ export function loadRunAgents(options: RunOptions): CustomReviewer[] {
   return loaded.agents;
 }
 
-function createRun(idea: string, mode: RunMode, options: RunOptions, runsDir: string): RunStore {
-  return RunStore.create(runsDir, idea, { mode, options, toolVersion: VERSION });
+function createRun(idea: string, mode: RunMode, options: RunOptions, runsDir: string, title: string | undefined): RunStore {
+  return RunStore.create(runsDir, idea, { mode, options, toolVersion: VERSION, title });
 }
 
 export function usageLines(store: RunStore): string[] {
@@ -242,7 +243,7 @@ export async function cmdStart(argv: string[]): Promise<number> {
   const options = runOptions(values, true, loaded.config.projectAgents === true);
   const agents = loadRunAgents(options);
   checkBoardFlags(options, agents);
-  const store = createRun(idea, "harness", options, runsDirFrom(values["runs-dir"]));
+  const store = createRun(idea, "harness", options, runsDirFrom(values["runs-dir"]), values.title);
   return printStep(store, { projectAgents: options.projectAgents });
 }
 
