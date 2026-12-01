@@ -10,6 +10,8 @@ Thanks for looking. This is a one-person project, so small, focused pull request
 | The command-line tool, run folders, key handling, the skill's script | `packages/agent-review/src/` | `skills/agent-review/scripts/agent-review.mjs` (it is built, never edited by hand) |
 | What the skill tells an agent to do | `skills/agent-review/SKILL.md` | |
 
+Adding a built-in reviewer has its own steps and checks: see [design/adding-a-reviewer.md](design/adding-a-reviewer.md).
+
 The files in `_shared/` must stay portable: no Deno, Supabase, HTTP or npm imports, `.ts` import extensions, and only syntax that Node's type stripping accepts (no enums, namespaces or parameter properties).
 
 ## Before you open a pull request

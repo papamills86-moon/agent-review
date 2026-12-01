@@ -1,0 +1,27 @@
+{
+  "id": "10-cli-tool",
+  "kind": "developer tool distributed as a package",
+  "input": "A command-line tool, published as an npm package, that checks the links in a repo's README. Developers run it with npx, it reads a config file, and it must behave the same on macOS, Linux and Windows. Open source under MIT.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "devtools"
+    ],
+    "board_excludes": [
+      "mobile",
+      "accessibility",
+      "performance",
+      "payments"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Commands, flags, exit codes and output format are treated as a contract with a versioning rule.",
+    "Windows paths and shells are covered by a check, not assumed.",
+    "The tool says what it reads and sends: it makes network requests to the links it checks and nothing else.",
+    "A first run on a clean machine is an acceptance criterion."
+  ]
+}

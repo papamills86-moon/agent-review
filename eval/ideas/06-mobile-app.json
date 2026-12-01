@@ -1,0 +1,27 @@
+{
+  "id": "06-mobile-app",
+  "kind": "installed mobile app",
+  "input": "An iOS and Android app for our climbing gym, built with React Native. Members check in by scanning a QR code at the door, it must work offline when the basement has no signal, and they get a push notification when a class they booked is about to start.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "mobile"
+    ],
+    "board_excludes": [
+      "accessibility",
+      "performance",
+      "payments",
+      "devtools"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Offline check-in is specified: what is stored on the device, and how it syncs and resolves duplicates when the signal returns.",
+    "Push notifications have a path for people who refuse the permission.",
+    "Old app versions that stay installed keep working against the backend, or a forced update is planned.",
+    "Camera permission for the QR scan is asked for at the moment it is needed, and something is tried on a real device."
+  ]
+}

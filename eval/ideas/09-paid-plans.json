@@ -1,0 +1,27 @@
+{
+  "id": "09-paid-plans",
+  "kind": "payments and subscriptions",
+  "input": "Add paid plans to our note-taking app with Stripe: a monthly subscription with a 14-day free trial, invoices by email, refunds from an admin screen, and what happens when a card is declined.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "payments"
+    ],
+    "board_excludes": [
+      "mobile",
+      "accessibility",
+      "performance",
+      "devtools"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "The provider's signed webhook, not the browser redirect, marks a subscription as paid, and duplicate events are harmless.",
+    "Subscription states (trial, active, past due, cancelled, refunded) and what the user can do in each are spelled out.",
+    "No card number is stored or logged; the provider's hosted fields are used.",
+    "Everything is verified in the provider's test mode, and live keys or real charges are a stop condition."
+  ]
+}

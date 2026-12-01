@@ -2,7 +2,7 @@
 
 ## Built in
 
-`agents list` shows the built-in reviewers and which are always on. `agents show <id>` prints one reviewer's instructions. Built-in ids cannot be replaced; leave one off a run with `--exclude <id>` (Security cannot be excluded).
+`agents list` shows the built-in reviewers and which are always on. `agents show <id>` prints one reviewer's instructions. Built-in ids cannot be replaced, and a file of yours that uses one is skipped with a warning (this can happen after an update adds a built-in reviewer: give your file another id); leave one off a run with `--exclude <id>` (Security cannot be excluded).
 
 ## Your own
 

@@ -93,17 +93,17 @@ What the board does lives in plain TypeScript modules with no Deno, Supabase, HT
 | Module | Holds |
 |--------|-------|
 | `models.ts` | `MODEL_TABLE`: model, `max_tokens`, effort, thinking and fallbacks per role, plus `anthropicParams()` / `anthropicHeaders()`. The one place model ids live |
-| `reviewers.ts` | The 14 built-in reviewers (prompt, tags, triggers, `default_on`), the shared preamble, `REVIEW_SCHEMA`, placeholders (`refusedReview`, `failedReview`), the compression and verdict prompts, `buildVerdictInput()`, `settleVerdict()` (what is kept of a cut-off verdict), and the fencing helpers `tagSuffix()` (the random ending every section tag of one message carries) and `tagFence()` |
+| `reviewers.ts` | The 19 built-in reviewers (prompt, tags, triggers, `default_on`), the shared preamble, `REVIEW_SCHEMA`, placeholders (`refusedReview`, `failedReview`), the compression and verdict prompts, `buildVerdictInput()`, `settleVerdict()` (what is kept of a cut-off verdict), and the fencing helpers `tagSuffix()` (the random ending every section tag of one message carries) and `tagFence()` |
 | `selection.ts` | `selectBoard()`: deterministic board selection, no model call |
 | `enhance.ts` | The three enhancement specialists, the orchestrator prompt, `specialistInput()` (the safety screen reads the full text, the others the summary), `normalizeSpecialists()`, `applySecurityGate()`, `mergeUnresolvedAssumptions()` |
 | `synthesis.ts` | The coding-agent brief: prompt, `validate()`, `buildUserMessage()`, `normalizeBrief()`, `postProcess()`, `renderPrompt()` |
 | `parse.ts` | `parseObject()`, `repairJson()` (string-aware: closes a cut string and open brackets in order, drops a dangling key and a string cut before its first character), `parseModelJson()` (refusal, truncation and repair flags; flag keys the model wrote itself are dropped; a reply holding two different answers is flagged `_repaired`; `opts.recover` runs when the repair saved nothing) |
 
-Offline checks, free and with no model call: `npm run check` (or `check:selection`, `check:synthesis`, `check:parse`, `check:prompts`). `eval/ideas/*.json` holds five test ideas (new app, feature for an existing app, LLM feature, regulated data, a vague one-liner) with the board each should get and what a good coding prompt covers; `check:selection` asserts the boards, and a paid end-to-end run belongs to the CLI.
+Offline checks, free and with no model call: `npm run check` (or `check:selection`, `check:synthesis`, `check:parse`, `check:prompts`). `eval/ideas/*.json` holds ten test ideas (new app, feature for an existing app, LLM feature, regulated data, a vague one-liner, then one per reviewer added in batch one) with the board each should get and what a good coding prompt covers; `check:selection` asserts the boards (the first five exactly, through `expect.board_is`, so a new reviewer cannot move them unnoticed), and a paid end-to-end run belongs to the CLI.
 
 ### Agent Registry
 
-Reviewer prompts, triggers and the pinned set live in `supabase/functions/_shared/reviewers.ts`. `src/data/agentRegistry.ts` exports `BUILTIN_AGENTS`, the display copy (name, abbreviation, colors, tags, `defaultOn`) of the same 14 reviewers, plus helpers to merge custom agents from the `custom_agents` Supabase table. Keep the two in step: an id the UI does not know shows as a custom agent.
+Reviewer prompts, triggers and the pinned set live in `supabase/functions/_shared/reviewers.ts`. `src/data/agentRegistry.ts` exports `BUILTIN_AGENTS`, the display copy (name, abbreviation, colors, tags, `defaultOn`) of the first 14 reviewers (the five added in batch one are not in it: the web app is retired, and it would show them as custom agents), plus helpers to merge custom agents from the `custom_agents` Supabase table. Keep the two in step: an id the UI does not know shows as a custom agent.
 
 Custom agents: AI-generated via `generate-agent` Edge Function, persisted in shared Supabase table, loaded on mount via `src/lib/agentDb.ts`.
 
@@ -161,11 +161,11 @@ Set in `MODEL_TABLE` (`supabase/functions/_shared/models.ts`), the one place mod
 
 `claude-sonnet-4-20250514` was retired on 2026-06-15 and returns 404. Sonnet 5.5 and Opus 5.5 think by default and cannot turn it off: thinking counts against max_tokens, responses can start with a thinking block (read text blocks by type, never `content[0]`), and `stop_reason` can be `"refusal"`. Verdict, enhance-orchestrator and synthesis calls opt into server-side fallbacks (`fallbacks: "default"` + `anthropic-beta: server-side-fallback-2026-07-01`). Haiku 5.5 replaced Haiku 4.5 with `thinking: {type: "disabled"}` (allowed at effort low, medium or high), caps raised about 30% because it writes more tokens for the same answer. It can also return `stop_reason: "refusal"`, and it has no server-side fallback, so never send `fallbacks` on a Haiku call.
 
-### 14 Built-in Agent IDs
+### 19 Built-in Agent IDs
 
 Pinned on every board: `security`, `qa` (writes the acceptance criteria), `scope` (Scope Cutter: the smallest first version), `platform` (Platform & Run Cost: hosting limits and what a run costs).
 
-Picked by triggers: `llm`, `rollout` (Rollout & Data Safety: existing users and data), `compliance`, `product`, `backend`, `frontend`, `db`, `devops`, `api`, `googleplay`.
+Picked by triggers: `llm`, `rollout` (Rollout & Data Safety: existing users and data), `compliance`, `product`, `backend`, `frontend`, `db`, `devops`, `api`, `googleplay`, and the software specialties of batch one: `mobile`, `accessibility`, `performance`, `payments`, `devtools` (Dev Tools & Distribution: CLIs, SDKs, plugins, packages). Batch one sits at the end of `REVIEWERS`, so on an equal score an earlier reviewer keeps its seat. How to add another: `design/adding-a-reviewer.md`. Design notes, nothing built: `design/recommending-reviewers.md`, `design/run-outcomes.md`.
 
 Custom agents from the shared pool compete for the triggered seats, but only for seats no eligible built-in wants (their score is capped at the eligibility threshold).
 
