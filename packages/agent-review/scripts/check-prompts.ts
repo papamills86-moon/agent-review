@@ -12,8 +12,8 @@ import {
   normalizeSpecialists,
   specialistInput,
   SPECIALIST_PROMPTS,
-} from "../supabase/functions/_shared/enhance.ts";
-import { buildVerdictInput, reviewerUserContent, settleVerdict } from "../supabase/functions/_shared/reviewers.ts";
+} from "../src/board/enhance.ts";
+import { buildVerdictInput, reviewerUserContent, settleVerdict } from "../src/board/reviewers.ts";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {

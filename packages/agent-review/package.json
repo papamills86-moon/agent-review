@@ -18,7 +18,12 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test && node build.mjs --check",
+    "check:selection": "node scripts/check-selection.ts",
+    "check:synthesis": "node scripts/check-synthesis.ts",
+    "check:parse": "node scripts/check-parse.ts",
+    "check:prompts": "node scripts/check-prompts.ts",
+    "check:board": "npm run check:selection && npm run check:synthesis && npm run check:parse && npm run check:prompts",
+    "check": "npm run check:board && npm run typecheck && npm test && node build.mjs --check",
     "prepare": "node build.mjs"
   },
   "devDependencies": {
