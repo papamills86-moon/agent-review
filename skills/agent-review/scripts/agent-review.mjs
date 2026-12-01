@@ -2925,6 +2925,16 @@ function pickBoard(text, custom, exclude, include) {
   }
   return { ...selection, members, added, unknown_includes: unknown };
 }
+var COVERAGE_HINT_MIN_WORDS = 40;
+var COVERAGE_HINT_MIN_CHARS = 300;
+var COVERAGE_HINT = "No specialist reviewer matched this request, so only the always-on reviewers read it. If it is about a field the board has no reviewer for, you can add one of your own (a short Markdown file; see the reviewer reference) and run it again.";
+function noSpecialistMatched(request, board, exclude) {
+  const alwaysOn = (id) => REVIEWER_BY_ID.get(id)?.default_on === true;
+  if (!board.members.every((m) => !m.custom && alwaysOn(m.id))) return false;
+  if (!exclude.every(alwaysOn)) return false;
+  const text = typeof request === "string" ? request.trim() : "";
+  return text.split(/\s+/).filter(Boolean).length >= COVERAGE_HINT_MIN_WORDS || text.length >= COVERAGE_HINT_MIN_CHARS;
+}
 function reviewerSystemPrompt(member, custom) {
   const own = member.custom ? custom?.system_prompt : REVIEWER_BY_ID.get(member.id)?.system_prompt;
   if (!own) throw new BoardError(`No instructions found for reviewer "${member.id}"`);
@@ -3821,6 +3831,7 @@ function advanceRun(store, ctx) {
   const passed = body.enhancement?.unresolved_assumptions.length ?? 0;
   const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
   if (kept < passed) warnings.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the brief's limit and were left out; see enhance/ in the run folder.`);
+  if (noSpecialistMatched(request, board, opts.exclude)) warnings.push(COVERAGE_HINT);
   if (store.readText("prompt.md") !== prompt) store.writeText("prompt.md", prompt);
   store.writeJson("synthesis/result.json", { readiness: finished.readiness, raised_from: finished.raisedFrom, warnings, brief: finished.brief });
   return { kind: "done", promptFile: store.path("prompt.md"), prompt, readiness: finished.readiness, warnings };
@@ -4551,9 +4562,12 @@ async function cmdBoard(argv) {
     if (e instanceof BoardError) throw new UsageError(e.message);
     throw e;
   }
-  if (values.json) printJson(board);
+  const bare = noSpecialistMatched(idea, board, csv(values.exclude));
+  if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists" });
   else {
     printBoard(board);
+    if (bare) err(`
+${COVERAGE_HINT}`);
     err("\nNo model was called. A full run picks the board from the refined idea, so it can differ.");
   }
   return EXIT.ok;

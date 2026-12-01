@@ -1,6 +1,6 @@
 # Design note: recommending new expert reviewers based on use
 
-Status: design only. Nothing in this note is built. It was asked for by the board's review of the roster-expansion idea (2026-12-01), which approved hand-written reviewers and held this part back until a person decides the questions at the end.
+Status: the first signal is built (the maintainer said yes to it on 2026-12-01): `noSpecialistMatched()` and `COVERAGE_HINT` in `packages/agent-review/src/core/stages.ts`, printed by `board` and added to a finished run's warnings. Everything else in this note is design only. It was asked for by the board's review of the roster-expansion idea (2026-12-01), which approved hand-written reviewers and held this part back until a person decided.
 
 ## The problem
 
@@ -48,7 +48,7 @@ No specialist on this board matched your request. If a field is missing, you can
   or write one by hand: see references/reviewers.md
 ```
 
-In harness mode the same fact is a field in the JSON the script prints (`coverage: "pinned_only"`), and SKILL.md tells the coding agent to mention it once and offer to draft a reviewer file. The draft is written by the harness's own model, which the person is already paying for, so the script still makes no call.
+As built, the line is fixed text that names no command with a flag, and it reaches both modes the same way: as one entry in the finished run's `warnings`, which SKILL.md already tells the coding agent to relay. `board --json` carries `coverage: "always_on_only"`. SKILL.md tells the coding agent to mention it once and offer to draft a reviewer file. The draft is written by the harness's own model, which the person is already paying for, so the script still makes no call.
 
 The tool does not name the profession. Guessing "you need a logistics expert" from text takes a model, and a wrong guess presented with confidence is worse than a plain "nothing matched".
 
@@ -92,11 +92,11 @@ Zero model calls for the suggestion. A draft through `agents generate` is one Ha
 
 ## Recommendation
 
-Build the first signal only: after the board is picked, when no specialist was seated on a request of real length, say so in one line and point at the two existing ways to add a reviewer. No stored state, no model call, no new write path. It is about a day of work including the checks, and it tells us how often the gap occurs before anything heavier is designed.
+Build the first signal only: after the board is picked, when no specialist was seated on a request of real length, say so in one line and point at the existing way to add a reviewer. No stored state, no model call, no new write path. This is now built. It stays silent when the person shaped the board themselves (`--include`, or a specialist left off with `--exclude`) and when one of their own reviewers took a seat. Known limit: it fires only when nobody matched, so an idea in an uncovered field that happens to mention "database" seats the Database Architect and gets no hint.
 
 ## Decisions for the maintainer
 
-1. **What counts as use?** Default in this note: one request and its board, nothing remembered. The alternative is counting terms across local runs.
+1. **What counts as use?** Decided for now: one request and its board, nothing remembered. Counting terms across local runs stays unbuilt.
 2. **May any signal ever leave the machine?** Default: no. If yes later, it needs explicit opt-in and a written retention rule first.
 3. **Who approves, and who sees an approved reviewer?** Default: the person who ran the tool, and only them.
 4. **Should the tool ever name the missing field itself?** Default: no; that takes a model call. An opt-in `agents suggest` command is the place for it.

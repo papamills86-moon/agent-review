@@ -278,6 +278,34 @@ export function pickBoard(text: string, custom: CustomReviewer[], exclude: strin
   return { ...selection, members, added, unknown_includes: unknown };
 }
 
+// ─── Coverage hint (free, no model call, nothing stored) ────────────────────
+// Says when a request of real length seated no specialist, so a field the
+// roster does not cover is noticed. It reports on the board and never changes
+// it; it names no field (that would take a model) and prints no command with
+// a flag. Design and its limits: design/recommending-reviewers.md.
+
+/** A request shorter than both of these is a one-liner, not a gap in the roster. Guesses, not measured. */
+export const COVERAGE_HINT_MIN_WORDS = 40;
+/** For text written without spaces between words. */
+export const COVERAGE_HINT_MIN_CHARS = 300;
+
+export const COVERAGE_HINT =
+  "No specialist reviewer matched this request, so only the always-on reviewers read it. " +
+  "If it is about a field the board has no reviewer for, you can add one of your own (a short Markdown file; see the reviewer reference) and run it again.";
+
+/**
+ * True when the board holds only always-on built-in reviewers although the
+ * request is long enough to say what it is about, and the person did not
+ * shape the board themselves (an added reviewer, or a specialist left off).
+ */
+export function noSpecialistMatched(request: string, board: Pick<BoardSelection, "members">, exclude: readonly string[]): boolean {
+  const alwaysOn = (id: string) => REVIEWER_BY_ID.get(id)?.default_on === true;
+  if (!board.members.every((m) => !m.custom && alwaysOn(m.id))) return false;
+  if (!exclude.every(alwaysOn)) return false;
+  const text = typeof request === "string" ? request.trim() : "";
+  return text.split(/\s+/).filter(Boolean).length >= COVERAGE_HINT_MIN_WORDS || text.length >= COVERAGE_HINT_MIN_CHARS;
+}
+
 // ─── Review ─────────────────────────────────────────────────────────────
 
 export function reviewerSystemPrompt(member: Pick<BoardMember, "id" | "custom">, custom?: CustomReviewer): string {
