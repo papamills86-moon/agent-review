@@ -5,8 +5,8 @@
 // Exits non-zero when an expectation fails.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { BOARD_CAP_CODE, BOARD_CAP_IDEA, looksLikeCode, matchTerms, selectBoard } from "../supabase/functions/_shared/selection.ts";
-import { REVIEWERS } from "../supabase/functions/_shared/reviewers.ts";
+import { BOARD_CAP_CODE, BOARD_CAP_IDEA, looksLikeCode, matchTerms, selectBoard } from "../src/board/selection.ts";
+import { REVIEWERS } from "../src/board/reviewers.ts";
 
 interface IdeaFile {
   id: string;
@@ -28,7 +28,7 @@ const ids = (text: string, extra: Parameters<typeof selectBoard>[0] = { text }) 
   selectBoard({ ...extra, text }).members.map((m) => m.id);
 
 // ── The eval ideas ─────────────────────────────────────────────────────────
-const dir = new URL("../eval/ideas/", import.meta.url);
+const dir = new URL("../../../eval/ideas/", import.meta.url);
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
   const idea = JSON.parse(readFileSync(new URL(file, dir), "utf8")) as IdeaFile;
   const board = selectBoard({ text: idea.input });

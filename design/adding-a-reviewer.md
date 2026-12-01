@@ -6,7 +6,7 @@ A reviewer you only want for yourself does not need any of this: write a Markdow
 
 ## What a reviewer is
 
-One entry in `REVIEWERS` in `supabase/functions/_shared/reviewers.ts`. That file is the only place a built-in reviewer is defined; the command-line tool and the skill's script are built from it and never copy it.
+One entry in `REVIEWERS` in `packages/agent-review/src/board/reviewers.ts`. That file is the only place a built-in reviewer is defined; the command-line tool and the skill's script are built from it and never copy it.
 
 | Field | Rule |
 |-------|------|
@@ -49,19 +49,18 @@ Write it like the others: the title, then the lens in one or two sentences, then
 Write these first and watch them fail.
 
 1. **An idea that seats it.** Add `eval/ideas/NN-<name>.json` with an idea in the field, `expect.board_includes` naming the new id and `expect.board_excludes` naming the reviewers that must stay off. `what_good_looks_like` lists what a good coding prompt for that idea covers.
-2. **Sentences that must not seat it.** In `scripts/check-selection.ts`, add to `nearMisses` the everyday sentences that use its words in another sense, and to `directHits` one plain sentence in its field.
+2. **Sentences that must not seat it.** In `packages/agent-review/scripts/check-selection.ts`, add to `nearMisses` the everyday sentences that use its words in another sense, and to `directHits` one plain sentence in its field.
 3. **The boards that must not move.** The original ideas carry `expect.board_is`, the exact board in order. If one changes, either narrow the triggers or explain the change in the pull request.
 4. **The refused ids.** Add the id to the list in the `reviewer files` test in `packages/agent-review/test/unit.test.ts`.
 
 Then:
 
 ```bash
-npm run check                      # repository root: selection, prompts, parsing
-
 cd packages/agent-review
+npm run check:board                # selection, prompts, parsing, the brief; needs no install
 npm install
-npm run build                      # rebuilds the skill's script from the shared files
-npm run check                      # typecheck, tests, "the committed skill script is current"
+npm run build                      # rebuilds the skill's script from src/
+npm run check                      # board checks, typecheck, tests, "the committed skill script is current"
 git add ../../skills/agent-review/scripts/agent-review.mjs
 ```
 

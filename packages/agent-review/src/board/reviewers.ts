@@ -1,7 +1,6 @@
 // ─── Review board: reviewers, their prompts, the verdict prompt ─────────────
 // Pure data and string builders, no runtime APIs. The single source of truth
-// for built-in reviewers (the retired web app keeps display data for the first
-// fourteen in src/data/agentRegistry.ts). Adding one: design/adding-a-reviewer.md.
+// for built-in reviewers. Adding one: design/adding-a-reviewer.md.
 //
 // Selection (selection.ts) uses `default_on` and `triggers`; the review step
 // uses `system_prompt` after REVIEWER_PREAMBLE. Every reviewer answers in the

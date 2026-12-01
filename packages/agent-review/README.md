@@ -90,7 +90,7 @@ Windows has not been tested. Printed commands use forward slashes and are quoted
 
 Every call's tokens go to `usage.jsonl` in the run folder, including calls that failed or were cancelled after the response started (marked `partial`; their output count is what had been reported when they stopped, so it can be lower than the bill). The end of each run prints tokens and an estimated cost per phase (enhancement, review, coding prompt) from a price table checked on 2026-11-29. Prices change; the estimate is not a bill.
 
-Models come from the board's shared table: Haiku 5.5 for the reviewers and small steps, Sonnet 5.5 at effort low for the two verdicts, and Opus 5.5 for the coding prompt. The hosted web app runs the coding prompt at effort low to fit a 150-second platform limit. This tool has no such limit, so it defaults to medium with a 32,000-token cap (64,000 at `xhigh` or `max`). From earlier token counts a run should cost roughly $0.25 to $0.40 at medium and about $0.18 at `--synthesis-effort low`. Those figures are estimates, not measurements; the end-of-run line shows the real numbers.
+Models come from the board's shared table: Haiku 5.5 for the reviewers and small steps, Sonnet 5.5 at effort low for the two verdicts, and Opus 5.5 for the coding prompt. The table's own setting for the coding prompt is effort low; this tool defaults to medium with a 32,000-token cap (64,000 at `xhigh` or `max`). From earlier token counts a run should cost roughly $0.25 to $0.40 at medium and about $0.18 at `--synthesis-effort low`. Those figures are estimates, not measurements; the end-of-run line shows the real numbers.
 
 ## Where files live
 
@@ -115,9 +115,10 @@ A reviewer is a Markdown file with an id, a name and tags, then its instructions
 npm run typecheck
 npm test            # node:test through tsx, with a mock model; no network
 npm run build       # dist/ and the skill's copy of the script
-npm run check       # all three, plus a check that the committed skill script is current
+npm run check:board # four offline scripts over src/board (selection, prompts, parsing, the brief); plain Node 22.18+
+npm run check       # all of the above, plus a check that the committed skill script is current
 ```
 
 `AGENT_REVIEW_PROVIDER=mock` swaps in canned answers, so you can run the whole flow with no key and no network.
 
-The reviewers, board selection, model table, prompts and parsing are not in this package: they live in `supabase/functions/_shared/` and are shared with the hosted web app. After any change there, run `npm run build` here and commit `skills/agent-review/scripts/agent-review.mjs`; `npm run check` fails until you do.
+The reviewers, board selection, model table, prompts and parsing live in `src/board/`, and the rest of the package reaches them only through `src/core/board.ts`. After any change under `src/`, run `npm run build` and commit `skills/agent-review/scripts/agent-review.mjs`; `npm run check` fails until you do.

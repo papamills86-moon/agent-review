@@ -1,8 +1,0 @@
-# Supabase CLI local state: the linked project ref, pooler URL and version
-# caches (CLI v3 also writes the project name and org here). Each clone links
-# its own project with `supabase link`, so none of this belongs in git.
-.temp
-.branches
-# Secrets for `supabase secrets set --env-file`
-.env
-.env.*

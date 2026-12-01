@@ -4,7 +4,7 @@
 //   deno run scripts/check-parse.ts
 // Exits non-zero when an expectation fails.
 
-import { CUT_MARKER, parseModelJson, parseObject, repairJson } from "../supabase/functions/_shared/parse.ts";
+import { CUT_MARKER, parseModelJson, parseObject, repairJson } from "../src/board/parse.ts";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {

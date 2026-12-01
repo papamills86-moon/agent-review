@@ -62,9 +62,8 @@ Add a reviewer as a small Markdown file (an id, a name, tags and its instruction
 |------|------|
 | `skills/agent-review/` | The skill: `SKILL.md`, a reviewer reference, and the bundled key-free script |
 | `packages/agent-review/` | The CLI and the code the skill's script is built from |
-| `supabase/functions/_shared/` | The board itself: reviewers, board selection, model table, prompts and parsing, shared by everything above and by the web app |
+| `packages/agent-review/src/board/` | The board itself: reviewers, board selection, model table, prompts and parsing |
 | `.claude-plugin/` | Claude Code plugin and marketplace manifests |
-| `src/`, `supabase/functions/*/`, `supabase/migrations/` | Legacy: the original hosted web app (React, Supabase Edge Functions). Nothing above needs it and there is no public instance. Running it means your own Supabase project and Anthropic key; see `CLAUDE.md` |
 | `eval/ideas/` | Ten test ideas with the board each should get |
 | `design/` | How to add a built-in reviewer, and design notes for things not built yet |
 

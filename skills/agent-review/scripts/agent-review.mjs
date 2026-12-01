@@ -8,7 +8,7 @@ import fs4 from "node:fs";
 import path6 from "node:path";
 import { parseArgs } from "node:util";
 
-// ../../supabase/functions/_shared/reviewers.ts
+// src/board/reviewers.ts
 var NO_TRIGGERS = { strong: [], weak: [] };
 var REVIEWERS = [
   // ── Always on ─────────────────────────────────────────────────────────────
@@ -1103,7 +1103,7 @@ function settleVerdict(parsed) {
   return kept;
 }
 
-// ../../supabase/functions/_shared/synthesis.ts
+// src/board/synthesis.ts
 var MAX_PROMPT_CHARS = 1e5;
 var MAX_TOTAL_PROMPT_CHARS = 2e5;
 var MAX_REVIEWS = 15;
@@ -1927,7 +1927,7 @@ function validate(body) {
   };
 }
 
-// ../../supabase/functions/_shared/selection.ts
+// src/board/selection.ts
 var SELECTION_VERSION = "2.0";
 var BOARD_CAP_IDEA = 6;
 var BOARD_CAP_CODE = 7;
@@ -2325,7 +2325,7 @@ function selectBoard(input) {
   };
 }
 
-// ../../supabase/functions/_shared/models.ts
+// src/board/models.ts
 var MODEL_TABLE = {
   // 2048 on Haiku 4.5; the reviewer preamble asks for a short answer.
   reviewer: { provider: "anthropic", model: "claude-haiku-5-5", max_tokens: 2700, effort: "medium", thinking: "disabled", fallbacks: false },
@@ -2344,7 +2344,7 @@ var MODEL_TABLE = {
 };
 var COMPRESS_THRESHOLD_CHARS = 12e3;
 
-// ../../supabase/functions/_shared/enhance.ts
+// src/board/enhance.ts
 var SPECIALIST_IDS = ["clarity_analyst", "prompt_security", "intent_analyst"];
 var SPECIALIST_NAMES = {
   clarity_analyst: "Clarity Analyst",
@@ -2518,7 +2518,7 @@ function mergeUnresolvedAssumptions(orchestrator, specialists) {
   return out2;
 }
 
-// ../../supabase/functions/_shared/parse.ts
+// src/board/parse.ts
 function attempt(t) {
   try {
     const v = JSON.parse(t);

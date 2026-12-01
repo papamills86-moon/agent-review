@@ -18,8 +18,8 @@ import {
   renderPrompt,
   scan,
   validate,
-} from "../supabase/functions/_shared/synthesis.ts";
-import { tagSuffix } from "../supabase/functions/_shared/reviewers.ts";
+} from "../src/board/synthesis.ts";
+import { tagSuffix } from "../src/board/reviewers.ts";
 
 let failures = 0;
 const show = (v: unknown) => JSON.stringify(v);
