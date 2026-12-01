@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "agent-review": {
+      "source": {
+        "source": "github",
+        "repo": "papamills86-moon/agent-review"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "agent-review@agent-review": true
+  }
+}
