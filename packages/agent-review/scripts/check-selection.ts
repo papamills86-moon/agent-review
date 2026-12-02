@@ -130,6 +130,58 @@ check("on a tie the earlier reviewer keeps its seat", (() => {
   return got.includes("frontend") && !got.includes("accessibility") && b.passed_over.some((p) => p.id === "accessibility");
 })(), ids("Add a dark mode. It needs an accessibility pass and a login with a database.").join(", "));
 
+// ── Lenses beyond the code (batch two) ─────────────────────────────────────
+// Same checks as batch one: an idea in eval/ideas/ seats each, everyday
+// sentences do not, and every reviewer says what kind of lens it is.
+const BATCH_TWO = ["ux", "privacy", "legal", "support", "analytics"];
+check("the batch-two reviewers exist, none is pinned, and they come last",
+  REVIEWERS.slice(-BATCH_TWO.length).map((r) => r.id).join() === BATCH_TWO.join() && REVIEWERS.slice(-BATCH_TWO.length).every((r) => !r.default_on),
+  REVIEWERS.slice(-BATCH_TWO.length).map((r) => r.id).join(", "));
+check("every reviewer has a group: the pinned four are core, batch two is product",
+  REVIEWERS.every((r) => ["core", "engineering", "product"].includes(r.group) && (r.group === "core") === r.default_on) &&
+  BATCH_TWO.every((id) => REVIEWERS.find((r) => r.id === id)?.group === "product") &&
+  REVIEWERS.filter((r) => r.group === "product").map((r) => r.id).join() === ["compliance", "product", ...BATCH_TWO].join(),
+  REVIEWERS.map((r) => `${r.id}:${r.group}`).join(", "));
+const nearMissesTwo: Array<[string, string]> = [
+  ["ux", "A tutorial level for our sailing game, with navigation by the stars."],
+  ["ux", "Send the error message and stack trace of a failed job to the on-screen log."],
+  ["ux", "The tooltip overlaps the legend in the chart."],
+  ["privacy", "Track my runs: log each private lesson and the location of the gym."],
+  ["privacy", "A cookie recipe box with a sensitive-skin baking section."],
+  ["privacy", "Time tracking for freelancers, with an export per client."],
+  ["legal", "Upload a photo of a driver's license to verify a courier."],
+  ["legal", "A license plate reader for the car park gate."],
+  ["legal", "Search terms should be highlighted in the contract list."],
+  ["support", "The app should support dark mode and an admin login."],
+  ["support", "An incident log for a building site: who reported what and when."],
+  ["support", "Moderate exercise plans with a weekly ticket to the pool."],
+  ["analytics", "Make the sales reports accessible to the whole team."],
+  ["analytics", "A science experiment diary for my class, with a chart per pupil."],
+  ["analytics", "Nightly ETL from our warehouse into a reporting data pipeline."],
+];
+const wronglySeatedTwo = nearMissesTwo.filter(([id, text]) => ids(text).includes(id));
+check("everyday sentences do not seat a batch-two reviewer", wronglySeatedTwo.length === 0,
+  wronglySeatedTwo.map(([id, text]) => `${id}: ${text}`).join(" | "));
+const directHitsTwo: Array<[string, string]> = [
+  ["ux", "People find the settings confusing; we need a usability test of the new flow."],
+  ["privacy", "Collect crash reports only after opt-out is offered, and anonymize the rest."],
+  ["legal", "Can we use GPL code in it, and who holds the copyright on uploads?"],
+  ["support", "Give the support team a runbook and a status page."],
+  ["analytics", "Define the KPIs and set up event tracking for signups."],
+];
+const notSeatedTwo = directHitsTwo.filter(([id, text]) => !ids(text).includes(id));
+check("a plain sentence in its field seats each batch-two reviewer", notSeatedTwo.length === 0,
+  notSeatedTwo.map(([id, text]) => `${id}: ${text}`).join(" | "));
+check("a custom reviewer cannot take a batch-two id",
+  BATCH_TWO.every((id) => selectBoard({ text: "Nightly ETL from our warehouse.", custom_agents: [{ id, name: "Impostor", tags: ["etl", "warehouse"] }] })
+    .members.every((m) => !m.custom)));
+// On an equal score the earlier reviewer wins: a batch-two reviewer never unseats an earlier one on a tie.
+check("on a tie a batch-two reviewer does not unseat an earlier one", (() => {
+  const text = "Keep uploads in a Postgres table, send an email when one arrives, and show metrics and statistics.";
+  const b = selectBoard({ text });
+  return !b.members.some((m) => m.id === "analytics") && b.passed_over.some((p) => p.id === "analytics");
+})(), JSON.stringify(selectBoard({ text: "Keep uploads in a Postgres table, send an email when one arrives, and show metrics and statistics." }).members.map((m) => `${m.id}:${m.score}`)));
+
 const longIdea = "Users sign up, pay by credit card under GDPR, the React UI talks to a GraphQL API and a Postgres database " +
   "deployed with Docker on AWS, with an LLM summary, migrating existing users from the legacy app, published on Google Play.";
 const ideaBoard = selectBoard({ text: longIdea });

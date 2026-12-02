@@ -23,6 +23,7 @@ export {
 
 export {
   selectBoard,
+  closeReviewers,
   MAX_REVIEWERS,
   NEVER_EXCLUDED,
   BOARD_CAP_IDEA,

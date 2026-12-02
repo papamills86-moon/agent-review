@@ -1,0 +1,27 @@
+{
+  "id": "13-recipe-scraper",
+  "kind": "third-party content and licences",
+  "input": "A site that scrapes recipes from popular food blogs, rewrites them with our own photos and shows them with ads. We want to release the scraper itself under an MIT license.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "legal"
+    ],
+    "board_excludes": [
+      "ux",
+      "privacy",
+      "support",
+      "analytics"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Copying other sites' text and breaking their terms are raised as questions a human must settle before any scraper runs.",
+    "The source of every photo and text and what its licence requires is recorded.",
+    "The licence of the released code and of its dependencies is checked for a conflict.",
+    "Running the scraper against real sites is a stop condition."
+  ]
+}

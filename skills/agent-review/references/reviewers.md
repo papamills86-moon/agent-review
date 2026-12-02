@@ -6,7 +6,7 @@
 
 ## When no specialist matched
 
-A run's `warnings` (and `board`) say so when a request of some length seated only the always-on reviewers. That is a sign the board has no reviewer for the field, not an error: the prompt is still written. The script names no field and makes no call to find one. If the person wants a reviewer for it, write one as below, show it to them, and add it only when they say yes.
+A run's `warnings` (and `board`) say so when a request of some length seated only the always-on reviewers. That is a sign the board has no reviewer for the field, not an error: the prompt is still written. The script names no field and makes no call to find one. A second warning may name up to three built-in reviewers that came closest (one matching word each, not enough for a seat). If one of them fits what the person is asking, offer to run again with it (`--include <id>`); do not add it without asking, since every seat is a model call. If none fits and the person wants a reviewer for the field, write one as below, show it to them, and add it only when they say yes.
 
 ## Your own
 
