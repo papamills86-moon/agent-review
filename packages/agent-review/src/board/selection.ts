@@ -375,6 +375,12 @@ function scoreCustom(a: CustomAgentInput, text: string, order: number): Candidat
   return { id: a.id, name: a.name, tags, custom: true, order, score, strongHits: 0, matched };
 }
 
+/** A caller's seat cap: a whole number from 1 to MAX_REVIEWERS, or the default when it is anything else. */
+function seatCap(asked: unknown, fallback: number): number {
+  if (typeof asked !== "number" || !Number.isInteger(asked) || asked < 1) return fallback;
+  return Math.min(asked, MAX_REVIEWERS);
+}
+
 /**
  * Pick the review board for a request. `excluded` removes reviewers (except
  * Security); `custom_agents` adds shared-pool agents as candidates.
@@ -383,11 +389,13 @@ export function selectBoard(input: {
   text: string;
   custom_agents?: readonly CustomAgentInput[];
   excluded?: readonly string[];
+  /** Seats for an idea and for a request with code (a review tier's, see tiers.ts). Left out: 6 and 7. Never above MAX_REVIEWERS. */
+  caps?: { idea: number; code: number };
 }): BoardSelection {
   const text = oneForm(input.text);
   const excluded = new Set((input.excluded ?? []).filter((id) => !NEVER_EXCLUDED.has(id)));
   const codeMode = looksLikeCode(text);
-  const cap = codeMode ? BOARD_CAP_CODE : BOARD_CAP_IDEA;
+  const cap = seatCap(codeMode ? input.caps?.code : input.caps?.idea, codeMode ? BOARD_CAP_CODE : BOARD_CAP_IDEA);
 
   const pinned: BoardMember[] = REVIEWERS
     .filter((r) => r.default_on && !excluded.has(r.id))

@@ -2284,11 +2284,15 @@ function scoreCustom(a, text, order) {
   const score = Math.min(matched.length, CUSTOM_SCORE_CAP);
   return { id: a.id, name: a.name, tags, custom: true, order, score, strongHits: 0, matched };
 }
+function seatCap(asked, fallback) {
+  if (typeof asked !== "number" || !Number.isInteger(asked) || asked < 1) return fallback;
+  return Math.min(asked, MAX_REVIEWERS);
+}
 function selectBoard(input) {
   const text = oneForm(input.text);
   const excluded = new Set((input.excluded ?? []).filter((id) => !NEVER_EXCLUDED.has(id)));
   const codeMode = looksLikeCode(text);
-  const cap = codeMode ? BOARD_CAP_CODE : BOARD_CAP_IDEA;
+  const cap = seatCap(codeMode ? input.caps?.code : input.caps?.idea, codeMode ? BOARD_CAP_CODE : BOARD_CAP_IDEA);
   const pinned = REVIEWERS.filter((r) => r.default_on && !excluded.has(r.id)).map((r) => ({
     id: r.id,
     name: r.name,
@@ -2516,6 +2520,70 @@ function mergeUnresolvedAssumptions(orchestrator, specialists) {
     if (out2.length >= MAX_UNRESOLVED_ASSUMPTIONS) break;
   }
   return out2;
+}
+
+// src/board/tiers.ts
+var REVIEW_TIERS = ["quick", "standard", "deep"];
+var TIER_CHOICES = [...REVIEW_TIERS, "auto"];
+var DEFAULT_TIER = "standard";
+var TIERS = {
+  quick: {
+    id: "quick",
+    summary: "safety screen only, the always-on reviewers plus the best-matching specialist, brief on the verdict's model",
+    refine: "screen",
+    cap_idea: 5,
+    cap_code: 5,
+    // The brief on the verdict's model at half the price per token. No model id here: models.ts is the one place they live.
+    models: { synthesis: { model: MODEL_TABLE.verdict.model, effort: "medium", max_tokens: 16e3 } }
+  },
+  standard: {
+    id: "standard",
+    summary: "refine and ask, two specialist seats for an idea and three for code",
+    refine: "full",
+    cap_idea: BOARD_CAP_IDEA,
+    cap_code: BOARD_CAP_CODE,
+    models: {}
+  },
+  deep: {
+    id: "deep",
+    summary: "refine and ask, a full board of seven, more effort on the verdict and the brief",
+    refine: "full",
+    cap_idea: MAX_REVIEWERS,
+    cap_code: MAX_REVIEWERS,
+    // Thinking counts against max_tokens on both models, so more effort needs more room.
+    models: { verdict: { effort: "medium", max_tokens: 6e3 }, synthesis: { effort: "high", max_tokens: 48e3 } }
+  }
+};
+function isReviewTier(v) {
+  return typeof v === "string" && REVIEW_TIERS.includes(v);
+}
+function isTierChoice(v) {
+  return v === "auto" || isReviewTier(v);
+}
+function tierCaps(tier) {
+  const t = TIERS[tier];
+  return { idea: t.cap_idea, code: t.cap_code };
+}
+var AUTO_SHORT_MAX_WORDS = 25;
+var AUTO_SHORT_MAX_CHARS = 160;
+var AUTO_QUICK_MAX_SPECIALISTS = 1;
+var AUTO_DEEP_MIN_SPECIALISTS = 4;
+function pickTier(text) {
+  const body = typeof text === "string" ? text.trim() : "";
+  const standard = selectBoard({ text: body });
+  const specialists = standard.members.filter((m) => !m.pinned).length + standard.passed_over.length;
+  const words2 = body.split(/\s+/).filter(Boolean).length;
+  const chars = body.length;
+  const signals = { words: words2, chars, code_mode: standard.code_mode, specialists };
+  const matched = `${specialists} specialist reviewer${specialists === 1 ? "" : "s"} matched`;
+  if (specialists >= AUTO_DEEP_MIN_SPECIALISTS) {
+    return { tier: "deep", reason: `${matched}, more than a standard board seats`, signals };
+  }
+  const short = words2 < AUTO_SHORT_MAX_WORDS && chars < AUTO_SHORT_MAX_CHARS;
+  if (short && !standard.code_mode && specialists <= AUTO_QUICK_MAX_SPECIALISTS) {
+    return { tier: "quick", reason: `a short request without code, ${matched}`, signals };
+  }
+  return { tier: "standard", reason: standard.code_mode ? `the request contains code, ${matched}` : `${matched}`, signals };
 }
 
 // src/board/parse.ts
@@ -2841,6 +2909,20 @@ function screenBlock(specialists) {
     unresolved_assumptions: []
   };
 }
+function screenOnlyResult(specialists) {
+  const gated = applySecurityGate({ enhancement_status: "partial", security_flags: [] }, normalizeSpecialists({ prompt_security: specialists.prompt_security ?? {} }));
+  const level = gated.overall_security_level;
+  return {
+    enhancement_status: "partial",
+    refined_prompt: "",
+    follow_up_questions: [],
+    changes_made: [],
+    security_flags: strs(gated.security_flags),
+    overall_security_level: level === "clean" || level === "caution" || level === "blocked" ? level : "caution",
+    inferred_intent: "",
+    unresolved_assumptions: []
+  };
+}
 function ingestEnhanceOrchestrator(raw, stopReason, specialists = {}) {
   if (stopReason === "refusal") return { retry: "the model declined to answer (refusal)" };
   const parsed = parseObject(raw);
@@ -2876,11 +2958,13 @@ var BoardError = class extends Error {
     this.name = "BoardError";
   }
 };
-function pickBoard(text, custom, exclude, include) {
+function pickBoard(text, custom, exclude, include, tier = DEFAULT_TIER) {
   const selection = selectBoard({
     text,
     custom_agents: custom.map((c) => ({ id: c.id, name: c.name, tags: c.tags })),
-    excluded: exclude
+    excluded: exclude,
+    // The tier sets how many seats the text fills. A reviewer the person adds by name still gets a seat, up to MAX_REVIEWERS.
+    caps: tierCaps(tier)
   });
   const members = [...selection.members];
   const added = [];
@@ -3384,7 +3468,9 @@ var RunStore = class _RunStore {
       exclude: idList(o.exclude),
       include: idList(o.include),
       projectAgents: o.projectAgents === true,
-      ...Array.isArray(o.projectAgentIds) ? { projectAgentIds: idList(o.projectAgentIds) } : {}
+      ...Array.isArray(o.projectAgentIds) ? { projectAgentIds: idList(o.projectAgentIds) } : {},
+      // One of the four words this tool writes, or the run is not ours. A tier never turns the safety screen off, so no value here can.
+      ...o.tier === void 0 ? {} : { tier: isTierChoice(o.tier) ? o.tier : notOurs() }
     };
     return {
       version: RUN_FORMAT_VERSION,
@@ -3580,11 +3666,12 @@ function resolveCompress(store, ctx, id, text) {
     (g) => g.transient ? { fail: transientNote("The call that summarizes the long text", g) } : { value: text, note: `no summary (${g.lastError}), so the full text was read instead` }
   );
 }
-function resolveEnhancePass(store, ctx, stage, idea, specialistInput2, clarifications, notes) {
+function resolveEnhancePass(store, ctx, stage, idea, specialistInput2, clarifications, notes, depth = "full") {
   const specialists = {};
   const pending = [];
   const failed = [];
-  for (const sid of SPECIALIST_IDS) {
+  const ids = depth === "screen" ? SPECIALIST_IDS.filter((sid) => sid === "prompt_security") : SPECIALIST_IDS;
+  for (const sid of ids) {
     const r = resolve(
       store,
       ctx,
@@ -3612,10 +3699,13 @@ function resolveEnhancePass(store, ctx, stage, idea, specialistInput2, clarifica
       }
     }
   }
-  if (pending.length) return { step: { kind: "tasks", phase: "enhance", title: "Analyze the idea (3 specialists)", tasks: pending } };
+  if (pending.length) {
+    return { step: { kind: "tasks", phase: "enhance", title: depth === "screen" ? "Screen the idea (input safety check)" : "Analyze the idea (3 specialists)", tasks: pending } };
+  }
   if (failed.length) return { step: failedRetry(failed.join(" ")) };
   const blocked = screenBlock(specialists);
   if (blocked) return { result: blocked };
+  if (depth === "screen") return { result: screenOnlyResult(specialists) };
   const orch = resolve(
     store,
     ctx,
@@ -3649,6 +3739,16 @@ function readBoard(store) {
   if (!ok) return "unreadable";
   const members = board.members.map((m) => ({ ...m, name: (m.custom ? "" : REVIEWER_BY_ID.get(m.id)?.name) || oneLine(m.name, 80) || m.id }));
   return { ...board, members };
+}
+var TIER_FILE = "state/tier.json";
+function runTier(store) {
+  const choice = store.meta().options.tier ?? DEFAULT_TIER;
+  if (choice !== "auto") return { tier: choice, auto: false, reason: "" };
+  const kept = store.readJson(TIER_FILE);
+  if (kept && isReviewTier(kept.tier)) return { tier: kept.tier, auto: true, reason: "picked when the run started" };
+  const pick = pickTier((store.readText("idea.md") ?? "").trim());
+  store.writeJson(TIER_FILE, { tier: pick.tier, reason: pick.reason, signals: pick.signals });
+  return { tier: pick.tier, auto: true, reason: pick.reason };
 }
 function advance(store, ctx) {
   try {
@@ -3684,16 +3784,18 @@ function advanceRun(store, ctx) {
   let request = idea;
   let enhancement = null;
   let clarifications = [];
+  const tier = runTier(store).tier;
+  const refine = TIERS[tier].refine;
   if (opts.enhance) {
     let specialistInput2 = idea;
-    if (idea.length > COMPRESS_THRESHOLD_CHARS) {
+    if (refine === "full" && idea.length > COMPRESS_THRESHOLD_CHARS) {
       const c = resolveCompress(store, ctx, "enhance-compress", idea);
       if ("pending" in c) return { kind: "tasks", phase: "enhance", title: "Summarize the long idea", tasks: [c.pending] };
       if ("fail" in c) return failedRetry(c.fail);
       specialistInput2 = c.value;
       if (c.note) placeholders.add(`the summary of the long idea: ${c.note}`);
     }
-    const first = resolveEnhancePass(store, ctx, "initial", idea, specialistInput2, [], placeholders);
+    const first = resolveEnhancePass(store, ctx, "initial", idea, specialistInput2, [], placeholders, refine);
     if ("step" in first) return first.step;
     enhancement = first.result;
     if (enhancement.enhancement_status === "blocked") {
@@ -3743,7 +3845,7 @@ function advanceRun(store, ctx) {
   if (!board) {
     let pick;
     try {
-      pick = pickBoard(request, ctx.customAgents, opts.exclude, opts.include);
+      pick = pickBoard(request, ctx.customAgents, opts.exclude, opts.include, tier);
     } catch (e) {
       if (e instanceof BoardError) return failedFinal(`${e.message} Start a new run with fewer --include ids.`);
       throw e;
@@ -4283,6 +4385,11 @@ function usd(x) {
 
 // src/cli/context.ts
 var BUILTIN_IDS = REVIEWERS.map((r) => r.id);
+function parseTier(v) {
+  if (v === void 0) return loadUserConfig().config.tier ?? DEFAULT_TIER;
+  if (!isTierChoice(v)) throw new UsageError(`--tier must be one of ${TIER_CHOICES.join(", ")}`);
+  return v;
+}
 var configReader = null;
 function userConfigEnabled() {
   return configReader !== null;
@@ -4291,10 +4398,10 @@ function loadUserConfig() {
   if (!configReader) return { path: "(not read by the skill build)", exists: false, config: {}, looseKeyPermissions: false, warnings: [] };
   return configReader();
 }
-function modelTable(loaded, synthesisEffort) {
+function modelTable(loaded, synthesisEffort, tier = DEFAULT_TIER) {
   const flags = {};
   if (synthesisEffort) flags.synthesis = { effort: synthesisEffort };
-  const table = resolveModelTable(loaded.config.models, flags);
+  const table = resolveModelTable(TIERS[tier].models, loaded.config.models, flags);
   const s = table.synthesis;
   if ((s.effort === "xhigh" || s.effort === "max") && s.max_tokens < 64e3) table.synthesis = { ...s, max_tokens: 64e3 };
   return table;
@@ -4328,7 +4435,8 @@ var RUN_OPTIONS = {
   include: { type: "string", multiple: true },
   exclude: { type: "string", multiple: true },
   "project-agents": { type: "boolean" },
-  "runs-dir": { type: "string" }
+  "runs-dir": { type: "string" },
+  tier: { type: "string" }
 };
 function runOptions(values, defaultAsk, projectAgentsDefault) {
   if (values.ask && values["no-ask"]) throw new UsageError("Use --ask or --no-ask, not both.");
@@ -4337,7 +4445,8 @@ function runOptions(values, defaultAsk, projectAgentsDefault) {
     ask: values.ask ? true : values["no-ask"] ? false : defaultAsk,
     exclude: csv(values.exclude),
     include: csv(values.include),
-    projectAgents: values["project-agents"] === true || projectAgentsDefault
+    projectAgents: values["project-agents"] === true || projectAgentsDefault,
+    tier: parseTier(values.tier)
   };
 }
 function projectAgentsFor(values) {
@@ -4419,6 +4528,7 @@ function stepJson(store, step, flags = { projectAgents: false }) {
         run,
         phase: step.phase,
         title: step.title,
+        review_tier: runTier(store).tier,
         tasks: step.tasks.map((t) => ({
           id: t.task.id,
           tier: suggestedTier(t.task),
@@ -4453,7 +4563,7 @@ function stepJson(store, step, flags = { projectAgents: false }) {
         ...step.retryable ? { retry_command: `${cli} retry ${shellQuote(run)}${pa}` } : {}
       };
     case "done":
-      return { status: "done", run, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
+      return { status: "done", run, review_tier: runTier(store).tier, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
   }
 }
 function harnessContext(flags) {
@@ -4587,9 +4697,12 @@ async function cmdBoard(argv) {
   const { values, positionals } = parseArgs2({
     args: argv,
     allowPositionals: true,
-    options: { file: { type: "string", short: "f" }, include: { type: "string", multiple: true }, exclude: { type: "string", multiple: true }, "project-agents": { type: "boolean" }, json: { type: "boolean" } }
+    options: { file: { type: "string", short: "f" }, include: { type: "string", multiple: true }, exclude: { type: "string", multiple: true }, "project-agents": { type: "boolean" }, json: { type: "boolean" }, tier: { type: "string" } }
   });
   const idea = readIdea(positionals, values.file);
+  const choice = parseTier(values.tier);
+  const auto = choice === "auto" ? pickTier(idea) : null;
+  const tier = auto ? auto.tier : choice;
   const loaded = loadUserConfig();
   const projectAgents = values["project-agents"] === true || loaded.config.projectAgents === true;
   const agents = customAgents(projectAgents);
@@ -4597,14 +4710,15 @@ async function cmdBoard(argv) {
   checkBoardFlags({ enhance: false, ask: false, include: csv(values.include), exclude: csv(values.exclude), projectAgents }, agents.agents);
   let board;
   try {
-    board = pickBoard(idea, agents.agents, csv(values.exclude), csv(values.include));
+    board = pickBoard(idea, agents.agents, csv(values.exclude), csv(values.include), tier);
   } catch (e) {
     if (e instanceof BoardError) throw new UsageError(e.message);
     throw e;
   }
   const bare = noSpecialistMatched(idea, board, csv(values.exclude));
-  if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists" });
+  if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists", review_tier: tier, ...auto ? { review_tier_reason: auto.reason } : {} });
   else {
+    out(`Tier: ${tier}${auto ? ` (auto: ${auto.reason})` : ""}: ${TIERS[tier].summary}`);
     printBoard(board);
     if (bare) err(`
 ${COVERAGE_HINT}`);
@@ -4751,7 +4865,7 @@ async function cmdRuns(argv) {
 Status   ${meta.status} (${meta.mode} mode)
 Created  ${meta.created_at}`);
     if (meta.error) out(`Error    ${meta.error.message}`);
-    out(`Options  enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
+    out(`Options  tier ${meta.options.tier ?? "standard"}, enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
     if (board) out(`Board    ${board.members.map((m) => m.id).join(", ")}`);
     if (result) out(`Ready    ${result.readiness}`);
     if (store.exists("prompt.md")) out(`Prompt   ${store.path("prompt.md")}`);
@@ -4815,6 +4929,9 @@ your key is read locally and sent only to the model provider.
 Your own key (Anthropic):
   run "<idea>" | --file idea.md | -      Review an idea and write the prompt (prints it)
       --title "a few words"              Name the run folder (default: from the idea's own words)
+      --tier quick|standard|deep|auto    How much review (default standard; auto picks from the idea's text)
+                                         quick: safety screen only, 5 reviewers, a cheaper model writes the prompt
+                                         deep: a full board of 7, more effort on the verdict and the prompt
       --no-enhance                       Skip the refine-and-ask step
       --ask / --no-ask                   Ask the follow-up questions (default: when on a terminal)
       --include ids  --exclude ids       Force reviewers on or off (comma-separated)
@@ -4834,7 +4951,7 @@ Commands that continue a run take --project-agents again if the run uses the
 project's reviewers; the run folder alone never turns them on.
 
 Free, no model call:
-  board "<idea>"                         Preview which reviewers would sit
+  board "<idea>" [--tier ...]            Preview the tier and which reviewers would sit
   agents list | show <id> | add <file.md> | remove <id> | path
   runs list | show <run>
   config init | show | path
@@ -4933,14 +5050,19 @@ var SKILL_HELP = `agent-review (skill build) ${VERSION}
 Runs the review board inside a coding agent. This build calls no model and
 reads no key: the agent answers each task file with its own model.
 
-  start [--title "a few words"] [--file idea.md] [--no-enhance] [--no-ask]
-        [--include ids] [--exclude ids] [--project-agents] [--runs-dir DIR]
+  start [--title "a few words"] [--file idea.md] [--tier quick|standard|deep|auto]
+        [--no-enhance] [--no-ask] [--include ids] [--exclude ids]
+        [--project-agents] [--runs-dir DIR]
                                                 Create a run; prints the first step as JSON
+                                                --tier: how much review (default standard).
+                                                quick: safety screen only, 5 reviewers.
+                                                deep: a full board of 7. auto: picked from
+                                                the idea's text, no model call
   next <run> [--project-agents]                 Read written answers; prints the next step
   answer <run> --file answers.json | --skip     Record the person's answers to the questions
   retry <run>                                   Give the unfinished steps of a failed run fresh tries
   regenerate <run>                              Write the coding prompt again from the same reviews
-  board "<idea>"                                Preview which reviewers would sit
+  board "<idea>" [--tier ...]                   Preview the tier and which reviewers would sit
   agents list | show <id> | add <file.md> | remove <id> | path
   runs list | show <run>
   doctor

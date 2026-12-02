@@ -10,11 +10,11 @@ import { MAX_PROMPT_CHARS } from "../core/board-limits.ts";
 import { NEVER_EXCLUDED } from "../core/board.ts";
 import { PRICES_CHECKED_ON } from "../core/models.ts";
 import { BoardError, pickBoard, type Clarification, type EnhanceResult } from "../core/stages.ts";
-import { advance, ANSWERS_FILE, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { advance, ANSWERS_FILE, runTier, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, summarizeUsage } from "../run/runner.ts";
 import { RunStore, type RunMode, type RunOptions } from "../run/store.ts";
 import { suggestedTier } from "../run/task-file.ts";
-import { BUILTIN_IDS, customAgents, loadUserConfig, runsDirFrom } from "./context.ts";
+import { BUILTIN_IDS, customAgents, loadUserConfig, parseTier, runsDirFrom } from "./context.ts";
 import type { CustomReviewer } from "../storage/agents-store.ts";
 import { csv, err, EXIT, n, printJson, readFile, readIdea, resolveRun, selfCommand, shellQuote, UsageError, usd, warnOnce } from "./util.ts";
 import { VERSION } from "./version.ts";
@@ -31,6 +31,7 @@ export const RUN_OPTIONS = {
   exclude: { type: "string", multiple: true },
   "project-agents": { type: "boolean" },
   "runs-dir": { type: "string" },
+  tier: { type: "string" },
 } as const;
 
 export function runOptions(values: Record<string, unknown>, defaultAsk: boolean, projectAgentsDefault: boolean): RunOptions {
@@ -41,6 +42,7 @@ export function runOptions(values: Record<string, unknown>, defaultAsk: boolean,
     exclude: csv(values.exclude as string[] | undefined),
     include: csv(values.include as string[] | undefined),
     projectAgents: values["project-agents"] === true || projectAgentsDefault,
+    tier: parseTier(values.tier),
   };
 }
 
@@ -156,6 +158,7 @@ export function stepJson(store: RunStore, step: Step, flags: HarnessFlags = { pr
         run,
         phase: step.phase,
         title: step.title,
+        review_tier: runTier(store).tier,
         tasks: step.tasks.map((t) => ({
           id: t.task.id,
           tier: suggestedTier(t.task),
@@ -192,7 +195,7 @@ export function stepJson(store: RunStore, step: Step, flags: HarnessFlags = { pr
         ...(step.retryable ? { retry_command: `${cli} retry ${shellQuote(run)}${pa}` } : {}),
       };
     case "done":
-      return { status: "done", run, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
+      return { status: "done", run, review_tier: runTier(store).tier, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
   }
 }
 

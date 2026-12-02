@@ -11,14 +11,19 @@ const SKILL_HELP = `agent-review (skill build) ${VERSION}
 Runs the review board inside a coding agent. This build calls no model and
 reads no key: the agent answers each task file with its own model.
 
-  start [--title "a few words"] [--file idea.md] [--no-enhance] [--no-ask]
-        [--include ids] [--exclude ids] [--project-agents] [--runs-dir DIR]
+  start [--title "a few words"] [--file idea.md] [--tier quick|standard|deep|auto]
+        [--no-enhance] [--no-ask] [--include ids] [--exclude ids]
+        [--project-agents] [--runs-dir DIR]
                                                 Create a run; prints the first step as JSON
+                                                --tier: how much review (default standard).
+                                                quick: safety screen only, 5 reviewers.
+                                                deep: a full board of 7. auto: picked from
+                                                the idea's text, no model call
   next <run> [--project-agents]                 Read written answers; prints the next step
   answer <run> --file answers.json | --skip     Record the person's answers to the questions
   retry <run>                                   Give the unfinished steps of a failed run fresh tries
   regenerate <run>                              Write the coding prompt again from the same reviews
-  board "<idea>"                                Preview which reviewers would sit
+  board "<idea>" [--tier ...]                   Preview the tier and which reviewers would sit
   agents list | show <id> | add <file.md> | remove <id> | path
   runs list | show <run>
   doctor
