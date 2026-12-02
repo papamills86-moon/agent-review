@@ -87,7 +87,7 @@ Then ask your agent to review an idea, for example: "Run the agent review board 
 
 ### How much review: tiers
 
-`--tier` on `run`, `start` and `board` sets how much review an idea gets. Without it a run is `standard`, which is the flow described above.
+`--tier` on `run`, `start`, `continue` and `board` sets how much review an idea gets. Without it a run is `standard`, which is the flow described above.
 
 | Tier | Refine step | Board | Verdict and prompt, with your own key | Tasks inside a coding agent |
 |------|-------------|-------|----------------------------------------|-----------------------------|
@@ -101,6 +101,14 @@ What a tier never does: turn the safety screen off (only your own `--no-enhance`
 Where the money goes, with your own key: the reviewers run on the smallest model and together cost about half a cent, while the prompt is about four fifths of a standard run. So the tiers differ mostly in the model and effort that write the prompt, not in the number of reviewers. Estimated from the real prompt sizes with assumed answer lengths (not measured against the API): about $0.14 for `quick`, $0.32 for `standard` and $0.50 for `deep`. Every run prints its real token counts and cost at the end, so one run per tier on your own idea gives you true numbers. Inside a coding agent the cost is the agent's own usage, and there a tier changes the number of tasks.
 
 The thresholds `auto` uses are guesses. Its known weak spot: a vague one-liner is what the clarifying questions are for, and it is also what `auto` sends to `quick`, which asks none. The prompt still lists what it assumed.
+
+### When the idea is too early for a prompt
+
+A run can end in an ideation report instead, if you ask for it (`--outcome ideation`, or tell your agent you want to explore the idea rather than build it). The same board reviews the idea, and the last step writes `ideation.md` for you instead of `prompt.md` for an agent: three to five directions the idea could take with what each gives up and how large it is, the questions to settle first and who can answer them, what the board would not accept, one small next step, and a request for the recommended direction. It is cheaper than a prompt (a smaller model and a short answer), and `regenerate <run> --outcome ideation` writes it from a finished run's reviews without running the board again.
+
+`continue <run>` then takes it another round: a new run that starts from the report's suggested request, or from the direction you pick (`--direction 2`), plus anything you add (`--note "..."`). The tool never starts a round on its own and never picks the ending for you; a prompt the board held back only says, once, that the report exists.
+
+A tier applies to a run with either ending: it sets the refine step, the board and the verdict as in the table above. The report itself is written the same way at every tier. A `continue` round does not inherit the tier of the run it follows; give it `--tier` if you want something other than the default.
 
 Each run is a folder under `.agent-review/runs/` in the project (each run folder ignores itself in git) holding every step's input and output, so you can read why the prompt says what it says.
 

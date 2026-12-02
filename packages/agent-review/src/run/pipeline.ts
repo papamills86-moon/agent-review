@@ -4,13 +4,18 @@
 // The CLI runs the tasks with your key; a harness runs them with its own
 // model. Both go through the same ingestion, validation and rendering.
 
-import { COMPRESS_THRESHOLD_CHARS, DEFAULT_TIER, MAX_REVIEWERS, REVIEWER_BY_ID, TIERS, isReviewTier, pickTier, specialistInput as sharedSpecialistInput, SPECIALIST_IDS, failedReview, type BoardMember, type CodingBrief, type ReviewTier, type SpecialistId, type SynthesisInput } from "../core/board.ts";
+import { COMPRESS_THRESHOLD_CHARS, DEFAULT_TIER, MAX_REVIEWERS, REVIEWER_BY_ID, TIERS, isReviewTier, pickTier, specialistInput as sharedSpecialistInput, SPECIALIST_IDS, failedReview, type BoardMember, type CodingBrief, type IdeationReport, type ReviewTier, type SpecialistId, type SynthesisInput } from "../core/board.ts";
 import {
   BoardError,
   compressTask,
   enhanceOrchestratorTask,
+  finishIdeation,
   finishPrompt,
+  heldBack,
+  IDEATION_HINT,
+  ideationTask,
   ingestBrief,
+  ingestIdeation,
   ingestEnhanceOrchestrator,
   ingestReviewAnswer,
   ingestSpecialistAnswer,
@@ -40,7 +45,13 @@ import { redact } from "../core/redact.ts";
 import { isTransientKind, type ModelTask, type ModelRole } from "../providers/types.ts";
 import type { CustomReviewer } from "../storage/agents-store.ts";
 import { renderTaskFile } from "./task-file.ts";
-import { AGENT_ID, oneLine, type RunStore } from "./store.ts";
+import { AGENT_ID, oneLine, type Outcome as Ending, type RunStore } from "./store.ts";
+
+/** The files each ending leaves in a run folder. A folder may hold both: regenerate writes either from the same reviews. */
+export const ENDING: Record<Ending, { task: string; artifact: string; result: string; file: string }> = {
+  prompt: { task: "synthesis", artifact: "synthesis/brief.json", result: "synthesis/result.json", file: "prompt.md" },
+  ideation: { task: "ideation", artifact: "synthesis/ideation.json", result: "synthesis/ideation-result.json", file: "ideation.md" },
+};
 
 export type Phase = "enhance" | "review" | "synthesis";
 
@@ -64,7 +75,9 @@ export type Step =
    * says which, and no command is printed for it.
    */
   | { kind: "failed"; reason: string; retryable: boolean }
-  | { kind: "done"; promptFile: string; prompt: string; readiness: string; warnings: string[] };
+  | { kind: "done"; outcome: "prompt"; promptFile: string; prompt: string; readiness: string; warnings: string[] }
+  /** The other ending: a report for the person. No readiness word, and no file that passes for a coding prompt. */
+  | { kind: "done"; outcome: "ideation"; reportFile: string; report: string; warnings: string[] };
 
 export interface PipelineContext {
   /** Custom reviewers available to this run (user folder, plus the project's if allowed). */
@@ -640,7 +653,7 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
   const checked = synthesisInput(body);
   if ("retry" in checked) {
     const why = placeholders.size ? ` (${[...placeholders].join("; ")})` : "";
-    return failedFinal(`The reviews cannot be turned into a brief: ${checked.retry}${why}. Start a new run once the cause is fixed.`);
+    return failedFinal(`The reviews cannot be turned into a ${opts.outcome === "ideation" ? "report" : "brief"}: ${checked.retry}${why}. Start a new run once the cause is fixed.`);
   }
   const input: SynthesisInput = checked.ok;
   // The brief's input check drops a review whose id it does not accept. A reviewer that was asked for and
@@ -651,11 +664,48 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
     return failedFinal(`The brief cannot use the review from ${dropped.join(", ")}: that reviewer id is not accepted there. Rename the reviewer (its file's id) and start a new run.`);
   }
 
+  // What every ending says about the run it was written from.
+  const runWarnings = (what: string): string[] => {
+    const w: string[] = [];
+    for (const p of placeholders) w.push(`Written without a full answer from ${p}.`);
+    const passed = body.enhancement?.unresolved_assumptions.length ?? 0;
+    const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
+    if (kept < passed) w.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the ${what}'s limit and were left out; see enhance/ in the run folder.`);
+    // The hint is about the board, for the person, and never part of the file itself.
+    if (noSpecialistMatched(request, board, opts.exclude)) {
+      w.push(COVERAGE_HINT);
+      const close = closeReviewersHint(request, board, opts.exclude);
+      if (close) w.push(close);
+    }
+    return w;
+  };
+
+  // ── The ending the person chose: a report for themselves, or (the default) a brief for a coding agent ──
+  if ((opts.outcome ?? "prompt") === "ideation") {
+    const end = ENDING.ideation;
+    const r = resolve<IdeationReport>(
+      store,
+      ctx,
+      ideationTask(input),
+      end.artifact,
+      ingestIdeation,
+      (g) => ({ fail: `Writing the ideation report failed (${g.lastError}). Retry it (resume with your key, or retry inside a coding agent).` }),
+    );
+    if ("pending" in r) return { kind: "tasks", phase: "synthesis", title: "Write the ideation report", tasks: [r.pending] };
+    if ("fail" in r) return failedRetry(r.fail);
+    const finished = finishIdeation(r.value, input);
+    const report = redact(finished.text);
+    const warnings = [...finished.warnings, ...runWarnings("report")];
+    if (store.readText(end.file) !== report) store.writeText(end.file, report);
+    store.writeJson(end.result, { warnings, report: finished.report });
+    return { kind: "done", outcome: "ideation", reportFile: store.path(end.file), report, warnings };
+  }
+
   const b = resolve<CodingBrief>(
     store,
     ctx,
     synthesisTask(input),
-    "synthesis/brief.json",
+    ENDING.prompt.artifact,
     ingestBrief,
     (g) => ({ fail: `Writing the coding-agent prompt failed (${g.lastError}). Retry it (resume with your key, or retry inside a coding agent).` }),
   );
@@ -665,26 +715,18 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
   const finished = finishPrompt(b.value, input);
   // Masked here, not only where it is written: the caller may print it or save it to a file of the person's.
   const prompt = redact(finished.prompt);
-  const warnings = [...finished.warnings];
-  for (const p of placeholders) warnings.push(`Written without a full answer from ${p}.`);
-  const passed = body.enhancement?.unresolved_assumptions.length ?? 0;
-  const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
-  if (kept < passed) warnings.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the brief's limit and were left out; see enhance/ in the run folder.`);
-  // After the prompt is settled: the hint is about the board, for the person, and never part of the brief.
-  if (noSpecialistMatched(request, board, opts.exclude)) {
-    warnings.push(COVERAGE_HINT);
-    const close = closeReviewersHint(request, board, opts.exclude);
-    if (close) warnings.push(close);
-  }
+  const warnings = [...finished.warnings, ...runWarnings("brief")];
+  // The tool never picks the ending. It may say, once, that the other one exists.
+  if (heldBack(finished.readiness)) warnings.push(IDEATION_HINT);
   if (store.readText("prompt.md") !== prompt) store.writeText("prompt.md", prompt);
   store.writeJson("synthesis/result.json", { readiness: finished.readiness, raised_from: finished.raisedFrom, warnings, brief: finished.brief });
-  return { kind: "done", promptFile: store.path("prompt.md"), prompt, readiness: finished.readiness, warnings };
+  return { kind: "done", outcome: "prompt", promptFile: store.path("prompt.md"), prompt, readiness: finished.readiness, warnings };
 }
 
-/** Phase a role's usage counts toward, as the web app reports it. */
-export function phaseOf(role: ModelRole, taskId: string): "enhancement" | "review" | "coding prompt" | "generation" {
+/** Phase a role's usage counts toward. The last call of a run is the "final step", whichever ending it writes. */
+export function phaseOf(role: ModelRole, taskId: string): "enhancement" | "review" | "final step" | "generation" {
   if (taskId.startsWith("enhance")) return "enhancement";
-  if (role === "synthesis") return "coding prompt";
+  if (role === "synthesis" || role === "ideation") return "final step";
   if (role === "agent_generation") return "generation";
   return "review";
 }

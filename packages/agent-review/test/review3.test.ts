@@ -254,7 +254,7 @@ test("the finished prompt is masked before it is handed back, whatever a file in
     fs.writeFileSync(file, JSON.stringify(stored));
     const again = advance(store, ctx);
     assert.equal(again.kind, "done");
-    const prompt = (again as Extract<Step, { kind: "done" }>).prompt;
+    const prompt = (again as Extract<Step, { kind: "done"; outcome: "prompt" }>).prompt;
     assert.ok(!holds(prompt, LITE), "the prompt a caller prints or saves with --out");
     assert.match(prompt, /sk-…\[redacted\]/);
     assert.ok(!holds(fs.readFileSync(store.path("prompt.md"), "utf8"), LITE));

@@ -40,6 +40,6 @@ export function cli(entry: "bin" | "bin-skill", args: string[], opts: { cwd: str
 /** Rebuilds a task from its task file's header, enough for mockAnswer(). */
 export function taskFromFile(md: string): ModelTask {
   const id = /# agent-review task: (\S+)/.exec(md)?.[1] ?? "";
-  const role = id.startsWith("reviewer-") ? "reviewer" : id === "verdict" ? "verdict" : id === "synthesis" ? "synthesis" : id.endsWith("orchestrator") ? "enhance_orchestrator" : id.endsWith("compress") ? "compress" : "enhance_specialist";
+  const role = id.startsWith("reviewer-") ? "reviewer" : id === "verdict" ? "verdict" : id === "synthesis" ? "synthesis" : id === "ideation" ? "ideation" : id.endsWith("orchestrator") ? "enhance_orchestrator" : id.endsWith("compress") ? "compress" : "enhance_specialist";
   return { id, role, usageType: "agent", system: "", user: "" } as ModelTask;
 }

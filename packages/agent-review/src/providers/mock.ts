@@ -62,6 +62,23 @@ function defaultAnswer(task: ModelTask): string {
         conflicts_resolved: [],
         discarded_input: [],
       });
+    case "ideation":
+      return JSON.stringify({
+        title: "Per-user to-do app",
+        standing: "A to-do app with sign-in and private lists. The board wants ownership of every row settled before anything is built.",
+        directions: [
+          { name: "Single-user first", what: "One person, one device, no sign-in; lists live in local storage.", gives_up: "Sign-in and sync.", size: "small", sources: ["scope"] },
+          { name: "Accounts with private lists", what: "Sign-in and per-user lists on a hosted database, with every row owned.", gives_up: "Sharing.", size: "medium", sources: ["security"] },
+          { name: "Shared lists for a team", what: "Lists that several people edit, with roles.", gives_up: "A quick first version.", size: "large", sources: ["security", "qa"] },
+        ],
+        recommended: 2,
+        recommended_reason: "It is what was asked for, and the ownership rule makes it safe.",
+        decide_first: [{ question: "Can a list be shared?", who: "person", default_answer: "No." }],
+        not_accepted: [{ point: "Rows without an owner.", sources: ["security"] }],
+        next_step: "Write down the three tables and who owns each row.",
+        run_next: "Build a to-do web app where each person signs in and keeps private lists. Every list and item has an owner and nobody else can read it. Sharing is left out of the first version.",
+        discarded_input: [],
+      });
     case "agent_generation":
       return JSON.stringify({ id: "data-engineer", name: "Data Engineer", tags: ["etl", "pipeline", "warehouse"], system_prompt: "Data Engineer. Lens: pipelines and schemas." });
     default:

@@ -30,6 +30,12 @@ import {
   SYNTH_PROMPT,
   buildSynthesisMessage,
   validateSynthesisInput,
+  IDEATION_PROMPT,
+  buildIdeationMessage,
+  normalizeIdeation,
+  postProcessIdeation,
+  renderIdeation,
+  type IdeationReport,
   recoverReview,
   refusedReview,
   reviewerUserContent,
@@ -492,4 +498,58 @@ export function finishPrompt(rawBrief: CodingBrief, input: SynthesisInput): Fini
   const partial = input.reviews.filter((r) => r.partial).map((r) => r.name);
   if (partial.length) warnings.push(`Built from incomplete reviews: ${partial.join(", ")}.`);
   return { brief, prompt, readiness: brief.readiness, raisedFrom: processed.raisedFrom, warnings };
+}
+
+// ─── The other ending: an ideation report for the person ────────────────
+
+/** Same input as the brief, another answer. Its own task id, so a run folder can hold both endings. */
+export function ideationTask(input: SynthesisInput): ModelTask {
+  return { id: "ideation", role: "ideation", usageType: "synthesis", system: IDEATION_PROMPT, user: buildIdeationMessage(input) };
+}
+
+export function ingestIdeation(raw: string, stopReason: string): Ingested<IdeationReport> | { fatal: string } {
+  if (stopReason === "refusal") return { fatal: "The model declined to write this report (refusal). Trying again asks it once more; if it keeps declining, rephrase the idea and start a new run." };
+  if (stopReason === "max_tokens") return { retry: "the report ran past the output limit before it was finished; write a shorter one" };
+  const parsed = parseJsonObject(raw);
+  if (parsed === undefined) return { retry: "the report was not valid JSON" };
+  const report = normalizeIdeation(parsed);
+  if (!report) return { retry: 'the report needs "standing" and at least one entry in "directions", each with "name" and "what"' };
+  return { ok: report };
+}
+
+export interface FinishedIdeation {
+  report: IdeationReport;
+  text: string;
+  warnings: string[];
+}
+
+/** Code, not the model, writes the Markdown: the brief's filters, then the fixed header and footer. */
+export function finishIdeation(raw: IdeationReport, input: SynthesisInput): FinishedIdeation {
+  const processed = postProcessIdeation(raw, input);
+  const report = processed.report;
+  const names = new Map(input.reviews.map((r) => [r.id, r.name]));
+  const warnings = [...processed.warnings];
+  if (report.discarded_input.length) {
+    const from = [...new Set(report.discarded_input.map((d) => names.get(d.source) ?? d.source).filter(Boolean))];
+    warnings.push(
+      `Left out ${report.discarded_input.length} instruction(s) embedded in the input` +
+        (from.length ? ` (from ${from.join(", ")})` : "") + ". Details are at the end of the report.",
+    );
+  }
+  const partial = input.reviews.filter((r) => r.partial).map((r) => r.name);
+  if (partial.length) warnings.push(`Built from incomplete reviews: ${partial.join(", ")}.`);
+  return { report, text: renderIdeation(report, input.reviews, input.verdict), warnings };
+}
+
+/**
+ * Said once, in the warnings of a coding prompt the board held back. Fixed text: it names the flag and
+ * never the run, carries nothing from the request, and is never part of prompt.md. The tool does not
+ * pick the ending; the person does.
+ */
+export const IDEATION_HINT =
+  "The board held this idea back, so the coding prompt is blocked or investigation only. If the idea is too early to build, " +
+  "the same reviews can be written up as an ideation report instead (directions, what to decide first, a request for the next round): regenerate the run with --outcome ideation.";
+
+export function heldBack(readiness: string): boolean {
+  return readiness === "blocked" || readiness === "investigation_only";
 }

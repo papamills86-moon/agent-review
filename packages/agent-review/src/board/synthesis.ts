@@ -362,8 +362,10 @@ export interface SynthesisInput {
 /**
  * The user message for the synthesis model. `suffix` fixes the tag suffix
  * (for checks); otherwise it is random and does not occur in the input.
+ * `closing` is the last line: the ideation report (ideation.ts) reads the
+ * same input and asks for another answer.
  */
-export function buildUserMessage(input: SynthesisInput, suffix?: string): string {
+export function buildUserMessage(input: SynthesisInput, suffix?: string, closing = "Write the coding-agent brief for this idea."): string {
   const sfx = suffix ?? tagSuffix([JSON.stringify(input)]);
   const open = (name: string, attrs = "") => `<${name}-${sfx}${attrs ? ` ${attrs}` : ""}>`;
   const close = (name: string) => `</${name}-${sfx}>`;
@@ -434,7 +436,7 @@ export function buildUserMessage(input: SynthesisInput, suffix?: string): string
     parts.push(`${open("verdict")}\n(no verdict: the board orchestrator produced none)\n${close("verdict")}`);
   }
 
-  parts.push("Write the coding-agent brief for this idea.");
+  parts.push(closing);
   return parts.join("\n\n");
 }
 

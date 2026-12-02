@@ -12,13 +12,13 @@ import { redact } from "../core/redact.ts";
 import type { Clarification } from "../core/stages.ts";
 import { AnthropicClient } from "../providers/anthropic.ts";
 import { ProviderError, type Effort } from "../providers/types.ts";
-import { runTier, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { ENDING, runTier, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, runToCompletion, summarizeUsage, type RunnerEvent } from "../run/runner.ts";
 import { RunStore } from "../run/store.ts";
 import { saveUserAgent, serializeReviewer } from "../storage/agents-store.ts";
 import type { LoadedConfig } from "../storage/config.ts";
 import { makeClient, type ClientInfo } from "./client.ts";
-import { answersInputFile, checkBoardFlags, CONTINUE_OPTIONS, freshTries, loadRunAgents, printStep, projectAgentsFor, resetSynthesis, RUN_OPTIONS, runOptions, usageLines } from "./commands-harness.ts";
+import { answersInputFile, checkBoardFlags, CONTINUE_OPTIONS, createNextRound, freshTries, loadRunAgents, NEXT_ROUND_OPTIONS, nextRoundInfo, parseOutcome, printStep, projectAgentsFor, regenerateOutcome, resetSynthesis, RUN_OPTIONS, runOptions, usageLines } from "./commands-harness.ts";
 import { BUILTIN_IDS, customAgents, loadUserConfig, modelTable, parseConcurrency, parseEffort, runsDirFrom } from "./context.ts";
 import { err, EXIT, n, out, printJson, readIdea, resolveRun, selfCommand, shellQuote, UsageError, usd, warnOnce } from "./util.ts";
 import { VERSION } from "./version.ts";
@@ -128,7 +128,9 @@ async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
   if (!flags.quiet) {
     err(`Run folder: ${store.dir}`);
     err(`Review tier: ${reviewTier.tier}${reviewTier.auto ? ` (auto: ${reviewTier.reason})` : ""}.`);
-    err(`Calling the API with ${describe}. Coding prompt: ${models.synthesis.model}, effort ${models.synthesis.effort ?? "default"}.`);
+    const ideation = store.meta().options.outcome === "ideation";
+    const last = ideation ? models.ideation : models.synthesis;
+    err(`Calling the API with ${describe}. ${ideation ? "Ideation report" : "Coding prompt"}: ${last.model}, effort ${last.effort ?? "default"}.`);
   }
   const ctx: PipelineContext = { customAgents: agents.agents, maxAttempts: API_ATTEMPTS, projectAgents: flags.projectAgents };
   const ac = new AbortController();
@@ -172,9 +174,24 @@ async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
 
   switch (step.kind) {
     case "done": {
+      if (step.outcome === "ideation") {
+        if (flags.out) fs.writeFileSync(path.resolve(flags.out), step.report, "utf8");
+        if (flags.json) {
+          printJson({ status: "done", outcome: "ideation", run: store.dir, review_tier: reviewTier.tier, output_file: step.reportFile, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
+        } else {
+          out(step.report);
+        }
+        err("");
+        for (const w of step.warnings) err(`warning: ${w}`);
+        err(`Report saved to ${step.reportFile}${flags.out ? ` and ${path.resolve(flags.out)}` : ""}`);
+        err("It is for you to read, not a prompt for a coding agent.");
+        err(`For another round on the request it suggests (that round ends in a coding prompt unless you add --outcome ideation):\n  ${cli} continue ${runRef}`);
+        err(`Or on one of its directions, by number, with a note of your own if you like:\n  ${cli} continue ${runRef} --direction 1 --note "..."`);
+        return EXIT.ok;
+      }
       if (flags.out) fs.writeFileSync(path.resolve(flags.out), step.prompt, "utf8");
       if (flags.json) {
-        printJson({ status: "done", run: store.dir, review_tier: reviewTier.tier, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
+        printJson({ status: "done", outcome: "prompt", run: store.dir, review_tier: reviewTier.tier, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
       } else {
         out(step.prompt);
       }
@@ -236,7 +253,8 @@ export async function cmdResume(argv: string[]): Promise<number> {
   const meta = store.meta();
   const flags = apiFlags(values, projectAgentsFor(values));
   if (meta.status === "done") {
-    err(`This run is finished: ${store.path("prompt.md")}\nTo write the coding prompt again: ${selfCommand()} regenerate ${shellQuote(store.dir)}`);
+    const ideation = meta.options.outcome === "ideation";
+    err(`This run is finished: ${store.path(ENDING[ideation ? "ideation" : "prompt"].file)}\nTo write the ${ideation ? "report" : "coding prompt"} again: ${selfCommand()} regenerate ${shellQuote(store.dir)}`);
     return EXIT.ok;
   }
   // A resume is a fresh try for every step that has not finished yet.
@@ -246,17 +264,37 @@ export async function cmdResume(argv: string[]): Promise<number> {
 }
 
 export async function cmdRegenerate(argv: string[]): Promise<number> {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: RESUME_OPTIONS });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ...RESUME_OPTIONS, outcome: { type: "string" } } });
+  parseOutcome(values.outcome);
   const store = resolveRun(positionals[0], () => runsDirFrom(values["runs-dir"]));
   const meta = store.meta();
   const flags = apiFlags(values, projectAgentsFor(values));
   if (!store.exists("review/verdict.json")) throw new UsageError("This run has not finished its review yet; use resume (or next) instead.");
-  resetSynthesis(store);
+  resetSynthesis(store, regenerateOutcome(store, values.outcome));
   store.updateMeta({ status: "in_progress", error: null });
   if (meta.mode === "harness") return printStep(store, { projectAgents: flags.projectAgents });
   return executeApi(store, flags);
 }
 
+/** Another round with your key: a new run from a finished one (see createNextRound), run to its end. */
+export async function cmdContinue(argv: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ...NEXT_ROUND_OPTIONS, ...API_OPTIONS } });
+  parseConcurrency(values.concurrency, 1);
+  const flagsFor = (projectAgents: boolean) => apiFlags(values, projectAgents);
+  flagsFor(false);
+  const loaded = loadUserConfig();
+  // A run that a coding agent made continues there: no key is needed, and none is looked up.
+  const parentMode = resolveRun(positionals[0], () => runsDirFrom(values["runs-dir"])).meta().mode;
+  if (parentMode === "harness") {
+    const round = createNextRound(values, positionals[0], "harness", true);
+    return printStep(round.store, { projectAgents: round.options.projectAgents }, nextRoundInfo(round));
+  }
+  // Resolve the key before the run exists, as run does.
+  const clientInfo = makeClient(loaded);
+  const round = createNextRound(values, positionals[0], "api", interactive());
+  if (!values.quiet) err(`Continuing ${round.parent.dir}\nThis round's request is in ${round.store.path("idea.md")}`);
+  return executeApi(round.store, { ...flagsFor(round.options.projectAgents), clientInfo });
+}
 
 // ─── Paid extras ─────────────────────────────────────────────────────────
 
