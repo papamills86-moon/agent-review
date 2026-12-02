@@ -11,11 +11,11 @@ import { NEVER_EXCLUDED } from "../core/board.ts";
 import { PRICES_CHECKED_ON } from "../core/models.ts";
 import { nextRoundRequest, rereadReport } from "../core/board.ts";
 import { BoardError, pickBoard, type Clarification, type EnhanceResult } from "../core/stages.ts";
-import { advance, ANSWERS_FILE, ENDING, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { advance, ANSWERS_FILE, ENDING, runTier, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, summarizeUsage } from "../run/runner.ts";
 import { OUTCOMES, RunStore, type Outcome, type RunMode, type RunOptions } from "../run/store.ts";
 import { suggestedTier } from "../run/task-file.ts";
-import { BUILTIN_IDS, customAgents, loadUserConfig, runsDirFrom } from "./context.ts";
+import { BUILTIN_IDS, customAgents, loadUserConfig, parseTier, runsDirFrom } from "./context.ts";
 import type { CustomReviewer } from "../storage/agents-store.ts";
 import { csv, err, EXIT, n, printJson, readFile, readIdea, resolveRun, selfCommand, shellQuote, UsageError, usd, warnOnce } from "./util.ts";
 import { VERSION } from "./version.ts";
@@ -33,6 +33,7 @@ export const RUN_OPTIONS = {
   "project-agents": { type: "boolean" },
   "runs-dir": { type: "string" },
   outcome: { type: "string" },
+  tier: { type: "string" },
 } as const;
 
 /** --outcome: what the run ends in. Undefined when the flag was not given. */
@@ -51,6 +52,7 @@ export function runOptions(values: Record<string, unknown>, defaultAsk: boolean,
     include: csv(values.include as string[] | undefined),
     projectAgents: values["project-agents"] === true || projectAgentsDefault,
     outcome: parseOutcome(values.outcome) ?? "prompt",
+    tier: parseTier(values.tier),
   };
 }
 
@@ -181,6 +183,7 @@ export function stepJson(store: RunStore, step: Step, flags: HarnessFlags = { pr
         run,
         phase: step.phase,
         title: step.title,
+        review_tier: runTier(store).tier,
         tasks: step.tasks.map((t) => ({
           id: t.task.id,
           tier: suggestedTier(t.task),
@@ -223,13 +226,14 @@ export function stepJson(store: RunStore, step: Step, flags: HarnessFlags = { pr
           status: "done",
           outcome: "ideation",
           run,
+          review_tier: runTier(store).tier,
           output_file: step.reportFile,
           warnings: step.warnings,
           continue_command: `${cli} continue ${shellQuote(run)}${pa}`,
           continue_usage: "Only when the person asks for another round. As printed, it starts from the report's own 'Run this next' request; add --direction <number> for one of the report's directions, --note \"<their words>\" for what they want changed, and --outcome ideation to end in another report instead of a coding prompt.",
         };
       }
-      return { status: "done", outcome: "prompt", run, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
+      return { status: "done", outcome: "prompt", run, review_tier: runTier(store).tier, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
   }
 }
 
@@ -374,6 +378,7 @@ export const NEXT_ROUND_OPTIONS = {
   note: { type: "string" },
   title: { type: "string" },
   outcome: { type: "string" },
+  tier: { type: "string" },
   ask: { type: "boolean" },
   "no-ask": { type: "boolean" },
   include: { type: "string", multiple: true },

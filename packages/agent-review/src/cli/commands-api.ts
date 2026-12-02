@@ -12,7 +12,7 @@ import { redact } from "../core/redact.ts";
 import type { Clarification } from "../core/stages.ts";
 import { AnthropicClient } from "../providers/anthropic.ts";
 import { ProviderError, type Effort } from "../providers/types.ts";
-import { ENDING, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { ENDING, runTier, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, runToCompletion, summarizeUsage, type RunnerEvent } from "../run/runner.ts";
 import { RunStore } from "../run/store.ts";
 import { saveUserAgent, serializeReviewer } from "../storage/agents-store.ts";
@@ -115,7 +115,9 @@ function apiFlags(values: { out?: string; json?: boolean; quiet?: boolean; concu
 async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
   const loaded = loadUserConfig();
   for (const w of loaded.warnings) err(`warning: ${w}`);
-  const models = modelTable(loaded, flags.effort);
+  // Read before any call: "auto" is picked from the idea's text here and kept for the rest of the run.
+  const reviewTier = runTier(store);
+  const models = modelTable(loaded, flags.effort, reviewTier.tier);
   const concurrency = parseConcurrency(flags.concurrency, loaded.config.concurrency ?? 5);
   const { client, describe } = flags.clientInfo ?? makeClient(loaded);
   const agents = customAgents(flags.projectAgents);
@@ -125,6 +127,7 @@ async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
 
   if (!flags.quiet) {
     err(`Run folder: ${store.dir}`);
+    err(`Review tier: ${reviewTier.tier}${reviewTier.auto ? ` (auto: ${reviewTier.reason})` : ""}.`);
     const ideation = store.meta().options.outcome === "ideation";
     const last = ideation ? models.ideation : models.synthesis;
     err(`Calling the API with ${describe}. ${ideation ? "Ideation report" : "Coding prompt"}: ${last.model}, effort ${last.effort ?? "default"}.`);
@@ -174,7 +177,7 @@ async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
       if (step.outcome === "ideation") {
         if (flags.out) fs.writeFileSync(path.resolve(flags.out), step.report, "utf8");
         if (flags.json) {
-          printJson({ status: "done", outcome: "ideation", run: store.dir, output_file: step.reportFile, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
+          printJson({ status: "done", outcome: "ideation", run: store.dir, review_tier: reviewTier.tier, output_file: step.reportFile, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
         } else {
           out(step.report);
         }
@@ -188,7 +191,7 @@ async function executeApi(store: RunStore, flags: ApiFlags): Promise<number> {
       }
       if (flags.out) fs.writeFileSync(path.resolve(flags.out), step.prompt, "utf8");
       if (flags.json) {
-        printJson({ status: "done", outcome: "prompt", run: store.dir, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
+        printJson({ status: "done", outcome: "prompt", run: store.dir, review_tier: reviewTier.tier, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings, usage: usage.total, ...(flags.out ? { out: path.resolve(flags.out) } : {}) });
       } else {
         out(step.prompt);
       }

@@ -23,6 +23,7 @@ export {
 
 export {
   selectBoard,
+  closeReviewers,
   MAX_REVIEWERS,
   NEVER_EXCLUDED,
   BOARD_CAP_IDEA,
@@ -53,6 +54,21 @@ export {
   mergeUnresolvedAssumptions,
   type SpecialistId,
 } from "../board/enhance.ts";
+
+export {
+  TIERS,
+  REVIEW_TIERS,
+  TIER_CHOICES,
+  DEFAULT_TIER,
+  isReviewTier,
+  isTierChoice,
+  tierCaps,
+  pickTier,
+  type ReviewTier,
+  type TierChoice,
+  type TierDef,
+  type TierPick,
+} from "../board/tiers.ts";
 
 export { parseModelJson, parseObject, repairJson } from "../board/parse.ts";
 

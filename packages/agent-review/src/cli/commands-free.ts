@@ -4,13 +4,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { MAX_REVIEWERS, NEVER_EXCLUDED, REVIEWER_BY_ID, REVIEWERS } from "../core/board.ts";
-import { BoardError, COVERAGE_HINT, noSpecialistMatched, pickBoard, type BoardPick } from "../core/stages.ts";
+import { MAX_REVIEWERS, NEVER_EXCLUDED, REVIEWER_BY_ID, REVIEWERS, TIERS, pickTier } from "../core/board.ts";
+import { BoardError, closeReviewersHint, COVERAGE_HINT, noSpecialistMatched, pickBoard, type BoardPick } from "../core/stages.ts";
 import { idList, listRuns, RunError } from "../run/store.ts";
 import { parseReviewerFile, removeUserAgent, saveUserAgent, serializeReviewer } from "../storage/agents-store.ts";
 import type { LoadedConfig } from "../storage/config.ts";
 import { userAgentsDir, projectAgentsDir } from "../storage/paths.ts";
-import { BUILTIN_IDS, customAgents, loadUserConfig, modelTable, runsDirFrom, userConfigEnabled } from "./context.ts";
+import { BUILTIN_IDS, customAgents, loadUserConfig, modelTable, parseTier, runsDirFrom, userConfigEnabled } from "./context.ts";
 import { checkBoardFlags, usageLines } from "./commands-harness.ts";
 import { csv, err, EXIT, n, out, printJson, readFile, readIdea, resolveRun, selfCommand, UsageError } from "./util.ts";
 import { VERSION } from "./version.ts";
@@ -33,9 +33,12 @@ export async function cmdBoard(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { file: { type: "string", short: "f" }, include: { type: "string", multiple: true }, exclude: { type: "string", multiple: true }, "project-agents": { type: "boolean" }, json: { type: "boolean" } },
+    options: { file: { type: "string", short: "f" }, include: { type: "string", multiple: true }, exclude: { type: "string", multiple: true }, "project-agents": { type: "boolean" }, json: { type: "boolean" }, tier: { type: "string" } },
   });
   const idea = readIdea(positionals, values.file);
+  const choice = parseTier(values.tier);
+  const auto = choice === "auto" ? pickTier(idea) : null;
+  const tier = auto ? auto.tier : (choice as Exclude<typeof choice, "auto">);
   const loaded = loadUserConfig();
   const projectAgents = values["project-agents"] === true || loaded.config.projectAgents === true;
   const agents = customAgents(projectAgents);
@@ -44,16 +47,19 @@ export async function cmdBoard(argv: string[]): Promise<number> {
   checkBoardFlags({ enhance: false, ask: false, include: csv(values.include), exclude: csv(values.exclude), projectAgents }, agents.agents);
   let board: BoardPick;
   try {
-    board = pickBoard(idea, agents.agents, csv(values.exclude), csv(values.include));
+    board = pickBoard(idea, agents.agents, csv(values.exclude), csv(values.include), tier);
   } catch (e) {
     if (e instanceof BoardError) throw new UsageError(e.message);
     throw e;
   }
   const bare = noSpecialistMatched(idea, board, csv(values.exclude));
-  if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists" });
+  const close = closeReviewersHint(idea, board, csv(values.exclude));
+  if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists", review_tier: tier, ...(auto ? { review_tier_reason: auto.reason } : {}) });
   else {
+    out(`Tier: ${tier}${auto ? ` (auto: ${auto.reason})` : ""}: ${TIERS[tier].summary}`);
     printBoard(board);
     if (bare) err(`\n${COVERAGE_HINT}`);
+    if (close) err(close);
     err("\nNo model was called. A full run picks the board from the refined idea, so it can differ.");
   }
   return EXIT.ok;
@@ -208,7 +214,7 @@ export async function cmdRuns(argv: string[]): Promise<number> {
     out(`Run      ${store.dir}\nStatus   ${meta.status} (${meta.mode} mode)\nCreated  ${meta.created_at}`);
     if (meta.error) out(`Error    ${meta.error.message}`);
     if (meta.parent) out(`Follows  ${meta.parent}`);
-    out(`Options  ${meta.options.outcome === "ideation" ? "outcome ideation, " : ""}enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
+    out(`Options  ${meta.options.outcome === "ideation" ? "outcome ideation, " : ""}tier ${meta.options.tier ?? "standard"}, enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
     if (board) out(`Board    ${board.members.map((m) => m.id).join(", ")}`);
     if (result) out(`Ready    ${result.readiness}`);
     if (store.exists("prompt.md")) out(`Prompt   ${store.path("prompt.md")}`);

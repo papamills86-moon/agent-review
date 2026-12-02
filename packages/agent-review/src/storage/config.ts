@@ -5,6 +5,7 @@
 // model. Nothing here opens a file: reading it is config-file.ts, which the
 // skill's key-free build does not contain.
 
+import { isTierChoice, TIER_CHOICES, type TierChoice } from "../core/board.ts";
 import type { Effort, ModelRole, ModelRoleConfig } from "../providers/types.ts";
 
 export interface AnthropicSettings {
@@ -25,6 +26,8 @@ export interface UserConfig {
   concurrency?: number;
   /** Load reviewers from <project>/.agent-review/agents/ without --project-agents. Default false; when loaded they are treated as untrusted custom reviewers. */
   projectAgents?: boolean;
+  /** The review tier a new run gets without --tier: quick, standard, deep or auto. Default standard. */
+  tier?: TierChoice;
 }
 
 export interface LoadedConfig {
@@ -121,8 +124,12 @@ export function validateConfig(raw: unknown): UserConfig {
         if (typeof v !== "boolean") throw new ConfigError("projectAgents must be true or false");
         out.projectAgents = v;
         break;
+      case "tier":
+        if (!isTierChoice(v)) throw new ConfigError(`tier must be one of ${TIER_CHOICES.join(", ")}`);
+        out.tier = v;
+        break;
       default:
-        throw new ConfigError(`${k} is not a setting (allowed: anthropic, models, concurrency, projectAgents)`);
+        throw new ConfigError(`${k} is not a setting (allowed: anthropic, models, concurrency, projectAgents, tier)`);
     }
   }
   return out;
@@ -148,7 +155,7 @@ export function mergeModelTable(
 }
 
 export const CONFIG_TEMPLATE = `{
-  "//": "agent-review user config. Keys: anthropic, models, concurrency, projectAgents. See the README.",
+  "//": "agent-review user config. Keys: anthropic, models, concurrency, projectAgents, tier. See the README.",
   "anthropic": {
     "apiKeyCommand": "security find-generic-password -s anthropic-api-key -w"
   },

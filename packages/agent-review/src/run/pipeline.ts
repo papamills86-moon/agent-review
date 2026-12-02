@@ -4,7 +4,7 @@
 // The CLI runs the tasks with your key; a harness runs them with its own
 // model. Both go through the same ingestion, validation and rendering.
 
-import { COMPRESS_THRESHOLD_CHARS, MAX_REVIEWERS, REVIEWER_BY_ID, specialistInput as sharedSpecialistInput, SPECIALIST_IDS, failedReview, type BoardMember, type CodingBrief, type IdeationReport, type SpecialistId, type SynthesisInput } from "../core/board.ts";
+import { COMPRESS_THRESHOLD_CHARS, DEFAULT_TIER, MAX_REVIEWERS, REVIEWER_BY_ID, TIERS, isReviewTier, pickTier, specialistInput as sharedSpecialistInput, SPECIALIST_IDS, failedReview, type BoardMember, type CodingBrief, type IdeationReport, type ReviewTier, type SpecialistId, type SynthesisInput } from "../core/board.ts";
 import {
   BoardError,
   compressTask,
@@ -26,8 +26,10 @@ import {
   salvageVerdict,
   pickBoard,
   COVERAGE_HINT,
+  closeReviewersHint,
   noSpecialistMatched,
   screenBlock,
+  screenOnlyResult,
   reviewerTask,
   specialistTask,
   synthesisInput,
@@ -284,12 +286,15 @@ function resolveEnhancePass(
   specialistInput: string,
   clarifications: Clarification[],
   notes: Set<string>,
+  /** "screen": the safety screen alone, no rewrite and no questions (a quick review). */
+  depth: "screen" | "full" = "full",
 ): { step: Step } | { result: EnhanceResult } {
   // Specialists only read the idea, never the answers, so the second pass reuses the first pass's analyses.
   const specialists: Partial<Record<SpecialistId, Record<string, unknown>>> = {};
   const pending: PendingTask[] = [];
   const failed: string[] = [];
-  for (const sid of SPECIALIST_IDS) {
+  const ids = depth === "screen" ? SPECIALIST_IDS.filter((sid) => sid === "prompt_security") : SPECIALIST_IDS;
+  for (const sid of ids) {
     const r = resolve<Record<string, unknown>>(
       store,
       ctx,
@@ -320,11 +325,15 @@ function resolveEnhancePass(
       }
     }
   }
-  if (pending.length) return { step: { kind: "tasks", phase: "enhance", title: "Analyze the idea (3 specialists)", tasks: pending } };
+  if (pending.length) {
+    return { step: { kind: "tasks", phase: "enhance", title: depth === "screen" ? "Screen the idea (input safety check)" : "Analyze the idea (3 specialists)", tasks: pending } };
+  }
   if (failed.length) return { step: failedRetry(failed.join(" ")) };
   // A blocked safety screen blocks in code: no refining call is made, and no orchestrator answer can undo it.
   const blocked = screenBlock(specialists);
   if (blocked) return { result: blocked };
+  // A quick review stops here: the idea is reviewed as written, with the screen's level and flags.
+  if (depth === "screen") return { result: screenOnlyResult(specialists) };
 
   const orch = resolve<EnhanceResult>(
     store,
@@ -378,6 +387,31 @@ function readBoard(store: RunStore): BoardPick | null | "unreadable" {
   return { ...board, members };
 }
 
+/** Where a run started with "auto" keeps the tier it picked, so a later command (or a later build) reviews it the same way. */
+export const TIER_FILE = "state/tier.json";
+
+export interface RunTier {
+  tier: ReviewTier;
+  /** The tier was picked from the idea's text, not named by the person. */
+  auto: boolean;
+  /** Why "auto" picked it. Fixed words and counts from this build, never text from the run folder. */
+  reason: string;
+}
+
+/**
+ * The tier a run is reviewed at. A named tier comes from run.json. "auto" is picked from the idea's
+ * own text the first time and stored; only one of the three tier words is ever read back.
+ */
+export function runTier(store: RunStore): RunTier {
+  const choice = store.meta().options.tier ?? DEFAULT_TIER;
+  if (choice !== "auto") return { tier: choice, auto: false, reason: "" };
+  const kept = store.readJson<{ tier?: unknown }>(TIER_FILE);
+  if (kept && isReviewTier(kept.tier)) return { tier: kept.tier, auto: true, reason: "picked when the run started" };
+  const pick = pickTier((store.readText("idea.md") ?? "").trim());
+  store.writeJson(TIER_FILE, { tier: pick.tier, reason: pick.reason, signals: pick.signals });
+  return { tier: pick.tier, auto: true, reason: pick.reason };
+}
+
 export function advance(store: RunStore, ctx: PipelineContext): Step {
   try {
     return advanceRun(store, ctx);
@@ -422,17 +456,20 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
   let request = idea;
   let enhancement: EnhanceResult | null = null;
   let clarifications: Clarification[] = [];
+  const tier = runTier(store).tier;
+  const refine = TIERS[tier].refine;
 
   if (opts.enhance) {
     let specialistInput = idea;
-    if (idea.length > COMPRESS_THRESHOLD_CHARS) {
+    // The safety screen reads the full text, so a screen-only pass needs no summary.
+    if (refine === "full" && idea.length > COMPRESS_THRESHOLD_CHARS) {
       const c = resolveCompress(store, ctx, "enhance-compress", idea);
       if ("pending" in c) return { kind: "tasks", phase: "enhance", title: "Summarize the long idea", tasks: [c.pending] };
       if ("fail" in c) return failedRetry(c.fail);
       specialistInput = c.value;
       if (c.note) placeholders.add(`the summary of the long idea: ${c.note}`);
     }
-    const first = resolveEnhancePass(store, ctx, "initial", idea, specialistInput, [], placeholders);
+    const first = resolveEnhancePass(store, ctx, "initial", idea, specialistInput, [], placeholders, refine);
     if ("step" in first) return first.step;
     enhancement = first.result;
     if (enhancement.enhancement_status === "blocked") {
@@ -493,7 +530,7 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
   if (!board) {
     let pick: BoardPick;
     try {
-      pick = pickBoard(request, ctx.customAgents, opts.exclude, opts.include);
+      pick = pickBoard(request, ctx.customAgents, opts.exclude, opts.include, tier);
     } catch (e) {
       if (e instanceof BoardError) return failedFinal(`${e.message} Start a new run with fewer --include ids.`);
       throw e;
@@ -635,7 +672,11 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
     const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
     if (kept < passed) w.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the ${what}'s limit and were left out; see enhance/ in the run folder.`);
     // The hint is about the board, for the person, and never part of the file itself.
-    if (noSpecialistMatched(request, board, opts.exclude)) w.push(COVERAGE_HINT);
+    if (noSpecialistMatched(request, board, opts.exclude)) {
+      w.push(COVERAGE_HINT);
+      const close = closeReviewersHint(request, board, opts.exclude);
+      if (close) w.push(close);
+    }
     return w;
   };
 
