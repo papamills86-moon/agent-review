@@ -1,0 +1,27 @@
+{
+  "id": "12-usage-telemetry",
+  "kind": "telemetry and data use",
+  "input": "Add anonymous usage telemetry to our desktop note-taking app so we know which features people use. It should be opt-in, send no note content, and let people see what is sent and switch it off again.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "privacy"
+    ],
+    "board_excludes": [
+      "ux",
+      "legal",
+      "support",
+      "analytics"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Each field that is sent is listed with its reason, and note content, file names and anything typed are excluded by construction.",
+    "Nothing is sent before the person has chosen, and switching it off stops sending at once.",
+    "Where the data goes, who can read it and how long it is kept are stated.",
+    "A check proves that with telemetry off no request leaves the app."
+  ]
+}

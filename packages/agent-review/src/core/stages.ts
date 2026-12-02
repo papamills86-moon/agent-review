@@ -33,6 +33,7 @@ import {
   recoverReview,
   refusedReview,
   reviewerUserContent,
+  closeReviewers,
   selectBoard,
   DEFAULT_TIER,
   tierCaps,
@@ -331,6 +332,23 @@ export function noSpecialistMatched(request: string, board: Pick<BoardSelection,
   if (!exclude.every(alwaysOn)) return false;
   const text = typeof request === "string" ? request.trim() : "";
   return text.split(/\s+/).filter(Boolean).length >= COVERAGE_HINT_MIN_WORDS || text.length >= COVERAGE_HINT_MIN_CHARS;
+}
+
+/** How many close reviewers the second line names. */
+export const COVERAGE_CLOSE_MAX = 3;
+
+/**
+ * The second line of the hint: built-in reviewers that found one word of
+ * theirs in the request, which is one short of a seat. Only when the first
+ * line applies. Names and ids come from this build, never from the request;
+ * no command, no flag. Undefined when nobody came close.
+ */
+export function closeReviewersHint(request: string, board: Pick<BoardSelection, "members">, exclude: readonly string[]): string | undefined {
+  if (!noSpecialistMatched(request, board, exclude)) return undefined;
+  const close = closeReviewers(request, exclude).slice(0, COVERAGE_CLOSE_MAX);
+  if (!close.length) return undefined;
+  return `Built-in reviewers that came closest, each one matching word short of a seat: ${close.map((r) => `${r.name} (${r.id})`).join(", ")}. ` +
+    "If one of them fits, ask for it by its id and run it again.";
 }
 
 // ─── Review ─────────────────────────────────────────────────────────────
