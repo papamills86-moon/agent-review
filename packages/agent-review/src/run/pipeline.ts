@@ -21,6 +21,7 @@ import {
   salvageVerdict,
   pickBoard,
   COVERAGE_HINT,
+  closeReviewersHint,
   noSpecialistMatched,
   screenBlock,
   reviewerTask,
@@ -634,7 +635,11 @@ function advanceRun(store: RunStore, ctx: PipelineContext): Step {
   const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
   if (kept < passed) warnings.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the brief's limit and were left out; see enhance/ in the run folder.`);
   // After the prompt is settled: the hint is about the board, for the person, and never part of the brief.
-  if (noSpecialistMatched(request, board, opts.exclude)) warnings.push(COVERAGE_HINT);
+  if (noSpecialistMatched(request, board, opts.exclude)) {
+    warnings.push(COVERAGE_HINT);
+    const close = closeReviewersHint(request, board, opts.exclude);
+    if (close) warnings.push(close);
+  }
   if (store.readText("prompt.md") !== prompt) store.writeText("prompt.md", prompt);
   store.writeJson("synthesis/result.json", { readiness: finished.readiness, raised_from: finished.raisedFrom, warnings, brief: finished.brief });
   return { kind: "done", promptFile: store.path("prompt.md"), prompt, readiness: finished.readiness, warnings };

@@ -1,6 +1,6 @@
 # Adding a built-in reviewer
 
-How the first batch of software specialties (mobile, accessibility, performance, payments, developer tools) was added, written so the next batch, or a field outside software, follows the same steps. Nothing here calls a model or needs a key.
+How the first batch of software specialties (mobile, accessibility, performance, payments, developer tools) was added, written so the next batch, or a field outside software, follows the same steps. The second batch (ux, privacy, legal, support, analytics: lenses on a software idea that are not about its code) followed them. Nothing here calls a model or needs a key.
 
 A reviewer you only want for yourself does not need any of this: write a Markdown file and run `agents add` (see [skills/agent-review/references/reviewers.md](../skills/agent-review/references/reviewers.md)). This page is for reviewers that ship with the board.
 
@@ -14,6 +14,7 @@ One entry in `REVIEWERS` in `packages/agent-review/src/board/reviewers.ts`. That
 | `name` | The title shown on the board and cited in the verdict. Keep it under 28 characters so `agents list` stays aligned. |
 | `tags` | Three to five words shown on the board. They do not seat a built-in reviewer; triggers do. |
 | `default_on` | `false`. Four reviewers are always seated already, and each seat is a model call on every run. |
+| `group` | `engineering` for how the software is built and run, `product` for what is built, for whom and under which obligations. (`core` is the four always-on reviewers.) Selection by triggers does not read it; it is there for anything that picks reviewers by kind, and the coverage hint lists `product` reviewers first. |
 | `triggers` | The words that seat it. See below. |
 | `system_prompt` | The lens. See below. |
 
@@ -31,6 +32,9 @@ That leaves three rules for writing triggers:
 - **A strong term must be enough on its own.** Use a word or phrase that only someone asking about this field would write: `wcag`, `stripe`, `p95`, `react native`, `npm package`. One hit seats the reviewer when a seat is free.
 - **Two weak terms are also enough, so no everyday word goes in `weak`.** `swift`, `blind`, `fast`, `price`, `library` and `cursor` were all left out of the first batch because a sentence about something else can hold two of them ("blind spots", "a library app"). If a word is needed, use the phrase that pins its meaning (`blind users`, `load time`) and make it strong.
 - **List both the singular and the plural.** A term matches as a whole word, so `refund` does not match "refunds". Both forms count once. Hyphens and spaces match each other (`command-line` matches "command line"). A term written in capitals (`VAT`) matches only in capitals.
+
+- **Check each strong term in its other senses.** Batch two moved `license`, `incident`, `error message` and `tooltip` to `weak` after "a driver's license upload", "an incident log for a building site" and "send the error message to Claude" seated the wrong reviewer.
+- **Do not claim a field you do not review.** `etl` and `data pipeline` were taken out of the analytics reviewer: its lens is whether a number can be trusted, not how data is moved, and with them it took the seat of people's own data-engineering reviewers.
 
 Add new reviewers at the end of `REVIEWERS`. On a tie the earlier reviewer wins, so a board that was seated before the new reviewer existed changes only when the new one scores higher.
 
@@ -78,6 +82,12 @@ The mock run proves the reviewer is seated, reviewed, cited in the prompt's foot
 - The seat caps (`BOARD_CAP_IDEA`, `BOARD_CAP_CODE`, `MAX_REVIEWERS`), the four always-on reviewers, the reviewer model and its token cap. A larger roster means more competition for the same seats, not a larger board.
 - How input and reviews are fenced as data, and how custom reviewers are marked and trusted less.
 - Token tracking. A reviewer is one more `agent` call in the same path; nothing new to wire.
+
+## What a larger roster costs
+
+Nothing per run: the board is still six seats for an idea and seven for code, so a run makes the same number of reviewer calls. What grows is the competition. After batch two, twenty reviewers compete for the two specialist seats of an idea, and `board` lists the ones that matched and got no seat under "Passed over". A person who wants one of those names it with `--include`.
+
+The word matcher runs every term of every reviewer over the request, so the roster's size is also its cost in time. `check:selection` ends with a timing check on long odd input; run it after adding a batch.
 
 ## A field outside software
 

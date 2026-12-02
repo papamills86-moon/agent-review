@@ -1,0 +1,27 @@
+{
+  "id": "14-community-moderation",
+  "kind": "support and moderation",
+  "input": "Our hobby forum has grown to 5,000 members and two volunteers answer everything by email. Add a way for members to report abuse, a moderation queue for the volunteers, and an admin panel where they can look up a member and see what happened to their account.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "support"
+    ],
+    "board_excludes": [
+      "ux",
+      "privacy",
+      "legal",
+      "analytics"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "What a volunteer can see and do is listed, and every action on a member's account is recorded with who did it.",
+    "Who decides on a report, what the reporter and the reported member are told, and how an appeal works are spelled out.",
+    "The tooling is sized for two volunteers: no ticketing system or rota.",
+    "Changing or deleting a real member's account by hand is a stop condition."
+  ]
+}
