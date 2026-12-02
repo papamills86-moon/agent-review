@@ -22,14 +22,21 @@ your key is read locally and sent only to the model provider.
 Your own key (Anthropic):
   run "<idea>" | --file idea.md | -      Review an idea and write the prompt (prints it)
       --title "a few words"              Name the run folder (default: from the idea's own words)
+      --outcome prompt|ideation          What the run ends in: a coding-agent prompt (default), or an
+                                         ideation report for you (directions, what to decide first)
       --no-enhance                       Skip the refine-and-ask step
       --ask / --no-ask                   Ask the follow-up questions (default: when on a terminal)
       --include ids  --exclude ids       Force reviewers on or off (comma-separated)
       --project-agents                   Also load reviewers from ./.agent-review/agents/
-      --synthesis-effort low|medium|high|xhigh|max   Default medium
+      --synthesis-effort low|medium|high|xhigh|max   Default medium (coding prompt only)
       --out FILE  --json  --quiet  --concurrency N  --runs-dir DIR
   resume <run>                           Continue a stopped or failed run
-  regenerate <run>                       Write the coding prompt again from the same reviews
+  regenerate <run> [--outcome ...]       Write the run's ending again from the same reviews, or its
+                                         other ending: one call, the reviews are not paid for twice
+  continue <run> [--direction N] [--note "..."] [run flags]
+                                         Another round: a new run from a finished one. Starts from the
+                                         report's "Run this next" request, or from direction N of the
+                                         report, plus your note. Ends in a coding prompt by default
   answer <run> --file answers.json | --skip   Record answers to a waiting run's questions
 
 Inside a coding agent (Claude Code, Codex, Cursor, ...), no key needed:
@@ -54,7 +61,7 @@ Paid, one small call:
 ./.agent-review/runs/. Continue only runs you created: a run's files go into
 the prompt.
 Exit codes: 0 done, 1 failed, 2 bad usage, 3 waiting for answers (run, resume),
-4 blocked. start, next and retry print JSON and exit 0 whenever it names a
+4 blocked. start, next and retry (and continue on a run a coding agent made) print JSON and exit 0 whenever it names a
 next step, 1 when the run failed, 4 when it is blocked. answer does the same
 for a run started with start; for a run started with run it records the
 answers and tells you to resume.
@@ -66,6 +73,7 @@ export interface Edition {
   run?: SubCommand;
   resume?: SubCommand;
   regenerate: SubCommand;
+  continue: SubCommand;
   generate?: SubCommand;
   config?: SubCommand;
   checkKey?: KeyCheck;
@@ -114,6 +122,9 @@ export async function dispatch(argv: string[], ed: Edition): Promise<number> {
     case "regenerate":
       // In the skill this is a harness command like the four below; in the full CLI it may call a model and print text.
       return ed.run ? ed.regenerate(rest) : step(() => ed.regenerate(rest));
+    case "continue":
+      // As regenerate: a harness command in the skill, a command that may call a model in the full CLI.
+      return ed.run ? ed.continue(rest) : step(() => ed.continue(rest));
     case "start":
       return step(() => cmdStart(rest));
     case "next":

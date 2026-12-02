@@ -1,6 +1,6 @@
 # Design note: what a run could end in besides a coding-agent prompt
 
-Status: comparison only. The maintainer chose A, continued ideation, on 2026-12-01; its spec is [continued-ideation-spec.md](continued-ideation-spec.md). Nothing here is built, and in this round an outcome exists only as a document: none of them may write to a repository, publish or deploy.
+Status: comparison only. The maintainer chose A, continued ideation, on 2026-12-01; its spec is [continued-ideation-spec.md](continued-ideation-spec.md). Continued ideation was built on 2026-12-02; the other three are not, and in this round an outcome exists only as a document: none of them may write to a repository, publish or deploy.
 
 ## Where a run ends today
 

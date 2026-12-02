@@ -171,11 +171,13 @@ export function readUsage(store: RunStore): UsageLine[] {
 }
 
 export function summarizeUsage(lines: UsageLine[]): UsageSummary {
-  const order = ["enhancement", "review", "coding prompt", "generation"];
+  const order = ["enhancement", "review", "final step", "generation"];
+  // Runs made before the ideation report existed call the last phase "coding prompt".
+  const phase = (l: UsageLine): string => (l.phase === "coding prompt" ? "final step" : l.phase);
   const map = new Map<string, { inputTokens: number; outputTokens: number; calls: number; costUsd: number | null }>();
   let costKnown = true;
   for (const l of lines) {
-    const row = map.get(l.phase) ?? { inputTokens: 0, outputTokens: 0, calls: 0, costUsd: 0 };
+    const row = map.get(phase(l)) ?? { inputTokens: 0, outputTokens: 0, calls: 0, costUsd: 0 };
     row.inputTokens += l.inputTokens;
     row.outputTokens += l.outputTokens;
     row.calls += 1;
@@ -186,7 +188,7 @@ export function summarizeUsage(lines: UsageLine[]): UsageSummary {
     } else if (row.costUsd !== null) {
       row.costUsd += c;
     }
-    map.set(l.phase, row);
+    map.set(phase(l), row);
   }
   const byPhase = [...map.entries()]
     .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))

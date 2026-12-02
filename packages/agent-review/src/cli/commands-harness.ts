@@ -9,10 +9,11 @@ import { parseArgs } from "node:util";
 import { MAX_PROMPT_CHARS } from "../core/board-limits.ts";
 import { NEVER_EXCLUDED } from "../core/board.ts";
 import { PRICES_CHECKED_ON } from "../core/models.ts";
+import { nextRoundRequest, rereadReport } from "../core/board.ts";
 import { BoardError, pickBoard, type Clarification, type EnhanceResult } from "../core/stages.ts";
-import { advance, ANSWERS_FILE, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { advance, ANSWERS_FILE, ENDING, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, summarizeUsage } from "../run/runner.ts";
-import { RunStore, type RunMode, type RunOptions } from "../run/store.ts";
+import { OUTCOMES, RunStore, type Outcome, type RunMode, type RunOptions } from "../run/store.ts";
 import { suggestedTier } from "../run/task-file.ts";
 import { BUILTIN_IDS, customAgents, loadUserConfig, runsDirFrom } from "./context.ts";
 import type { CustomReviewer } from "../storage/agents-store.ts";
@@ -31,7 +32,15 @@ export const RUN_OPTIONS = {
   exclude: { type: "string", multiple: true },
   "project-agents": { type: "boolean" },
   "runs-dir": { type: "string" },
+  outcome: { type: "string" },
 } as const;
+
+/** --outcome: what the run ends in. Undefined when the flag was not given. */
+export function parseOutcome(v: unknown): Outcome | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "string" || !(OUTCOMES as readonly string[]).includes(v)) throw new UsageError(`--outcome takes ${OUTCOMES.join(" or ")}: a coding-agent prompt (the default), or an ideation report for you to read.`);
+  return v as Outcome;
+}
 
 export function runOptions(values: Record<string, unknown>, defaultAsk: boolean, projectAgentsDefault: boolean): RunOptions {
   if (values.ask && values["no-ask"]) throw new UsageError("Use --ask or --no-ask, not both.");
@@ -41,6 +50,7 @@ export function runOptions(values: Record<string, unknown>, defaultAsk: boolean,
     exclude: csv(values.exclude as string[] | undefined),
     include: csv(values.include as string[] | undefined),
     projectAgents: values["project-agents"] === true || projectAgentsDefault,
+    outcome: parseOutcome(values.outcome) ?? "prompt",
   };
 }
 
@@ -107,19 +117,34 @@ export function statusFor(step: Step): "in_progress" | "needs_answers" | "done" 
   return "failed";
 }
 
-/** Removes the brief so the next pass writes a new one from the same reviews. The old prompt is kept. */
-export function resetSynthesis(store: RunStore): void {
-  const old = store.readText("prompt.md");
+/**
+ * Removes one ending (the brief, or the ideation report) so the next pass writes a new one from the
+ * same reviews. The old file is kept under history/, and the other ending is left as it is.
+ */
+export function resetSynthesis(store: RunStore, outcome: Outcome = "prompt"): void {
+  const end = ENDING[outcome];
+  const old = store.readText(end.file);
   if (old !== null) {
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-    store.writeText(`history/prompt-${stamp}.md`, old);
+    store.writeText(`history/${end.file.replace(/\.md$/, "")}-${stamp}.md`, old);
   }
-  for (const rel of ["prompt.md", "synthesis/brief.json", "synthesis/result.json", "outputs/synthesis.txt", "outputs/synthesis.meta.json", "outputs/synthesis.error.json", "tasks/synthesis.md"]) store.remove(rel);
+  for (const rel of [end.file, end.artifact, end.result, `outputs/${end.task}.txt`, `outputs/${end.task}.meta.json`, `outputs/${end.task}.error.json`, `tasks/${end.task}.md`]) store.remove(rel);
   const tries = store.readJson<Record<string, unknown>>("state/attempts.json");
-  if (tries && "synthesis" in tries) {
-    delete tries.synthesis;
+  if (tries && end.task in tries) {
+    delete tries[end.task];
     store.writeJson("state/attempts.json", tries);
   }
+}
+
+/**
+ * regenerate's --outcome: the ending to write now. Given, it becomes the run's ending (the person's own
+ * flag, on a run they name); not given, the run keeps the one it has.
+ */
+export function regenerateOutcome(store: RunStore, flag: unknown): Outcome {
+  const meta = store.meta();
+  const chosen = parseOutcome(flag);
+  if (chosen && chosen !== meta.options.outcome) store.updateMeta({ options: { ...meta.options, outcome: chosen } });
+  return chosen ?? meta.options.outcome ?? "prompt";
 }
 
 export interface HarnessFlags {
@@ -192,7 +217,19 @@ export function stepJson(store: RunStore, step: Step, flags: HarnessFlags = { pr
         ...(step.retryable ? { retry_command: `${cli} retry ${shellQuote(run)}${pa}` } : {}),
       };
     case "done":
-      return { status: "done", run, prompt_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
+      if (step.outcome === "ideation") {
+        // No prompt_file and no readiness: nothing here may pass for a coding prompt. The next round is the person's to start.
+        return {
+          status: "done",
+          outcome: "ideation",
+          run,
+          output_file: step.reportFile,
+          warnings: step.warnings,
+          continue_command: `${cli} continue ${shellQuote(run)}${pa}`,
+          continue_usage: "Only when the person asks for another round. As printed, it starts from the report's own 'Run this next' request; add --direction <number> for one of the report's directions, --note \"<their words>\" for what they want changed, and --outcome ideation to end in another report instead of a coding prompt.",
+        };
+      }
+      return { status: "done", outcome: "prompt", run, prompt_file: step.promptFile, output_file: step.promptFile, readiness: step.readiness, warnings: step.warnings };
   }
 }
 
@@ -207,7 +244,7 @@ function harnessContext(flags: HarnessFlags): PipelineContext {
  * (tasks, questions, the idea to write, the finished prompt), 1 failed, 4
  * blocked. The JSON is printed in every case.
  */
-export function printStep(store: RunStore, flags: HarnessFlags): number {
+export function printStep(store: RunStore, flags: HarnessFlags, extra: Record<string, unknown> = {}): number {
   const idea = (store.readText("idea.md") ?? "").trim();
   if (!idea) {
     printJson({
@@ -229,7 +266,7 @@ export function printStep(store: RunStore, flags: HarnessFlags): number {
     status,
     error: step.kind === "failed" ? { kind: "pipeline", message: step.reason } : step.kind === "blocked" ? { kind: "blocked", message: step.reason } : null,
   });
-  printJson(stepJson(store, step, flags));
+  printJson({ ...stepJson(store, step, flags), ...extra });
   return step.kind === "failed" ? EXIT.failed : step.kind === "blocked" ? EXIT.blocked : EXIT.ok;
 }
 
@@ -309,12 +346,13 @@ export async function cmdAnswer(argv: string[], hasResume = true): Promise<numbe
   return EXIT.ok;
 }
 
-/** Writes the coding prompt again from the same reviews; the harness answers the new task. */
+/** Writes the run's ending again from the same reviews (or its other ending, with --outcome); the harness answers the new task. */
 export async function cmdRegenerateHarness(argv: string[]): Promise<number> {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: CONTINUE_OPTIONS });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ...CONTINUE_OPTIONS, outcome: { type: "string" } } });
+  parseOutcome(values.outcome);
   const store = resolveRun(positionals[0], () => runsDirFrom(values["runs-dir"]));
   if (!store.exists("review/verdict.json")) throw new UsageError("This run has not finished its review yet; use next instead.");
-  resetSynthesis(store);
+  resetSynthesis(store, regenerateOutcome(store, values.outcome));
   store.updateMeta({ status: "in_progress", error: null });
   return printStep(store, { projectAgents: projectAgentsFor(values) });
 }
@@ -326,4 +364,83 @@ export async function cmdRetry(argv: string[]): Promise<number> {
   freshTries(store);
   store.updateMeta({ status: "in_progress", error: null });
   return printStep(store, { projectAgents: projectAgentsFor(values) });
+}
+
+// ─── Another round ──────────────────────────────────────────────────────
+
+/** Flags of the continue command: a new run's flags, without an idea of its own and without --no-enhance. */
+export const NEXT_ROUND_OPTIONS = {
+  direction: { type: "string" },
+  note: { type: "string" },
+  title: { type: "string" },
+  outcome: { type: "string" },
+  ask: { type: "boolean" },
+  "no-ask": { type: "boolean" },
+  include: { type: "string", multiple: true },
+  exclude: { type: "string", multiple: true },
+  "project-agents": { type: "boolean" },
+  "runs-dir": { type: "string" },
+} as const;
+
+const MAX_NOTE_CHARS = 2000;
+
+export interface NextRoundInput {
+  direction?: string;
+  note?: string;
+  title?: string;
+  "runs-dir"?: string;
+  [flag: string]: unknown;
+}
+
+/**
+ * Starts the next round: a NEW run whose idea is built by code from a finished run (its ideation
+ * report's suggested request, one of the report's directions, or the reviewed request plus the person's
+ * note). Nothing is called and nothing else is carried over: the new run picks its own board and reads
+ * its idea through the safety screen like any other, which is why this command has no --no-enhance.
+ * The text it starts from was partly written by a model, so only the person starts a round.
+ */
+export function createNextRound(values: NextRoundInput, parentRef: string | undefined, mode: RunMode | "parent", defaultAsk: boolean): { store: RunStore; options: RunOptions; parent: RunStore; mode: RunMode } {
+  let direction = 0;
+  if (values.direction !== undefined) {
+    direction = Number(values.direction);
+    if (!Number.isInteger(direction) || direction < 1 || direction > 9) throw new UsageError("--direction takes the number of one of the report's directions (1, 2, ...).");
+  }
+  const note = (values.note ?? "").trim();
+  if (note.length > MAX_NOTE_CHARS) throw new UsageError(`Keep --note under ${n(MAX_NOTE_CHARS)} characters; a longer change is a new idea (start a new run).`);
+  const options = runOptions(values, defaultAsk, loadUserConfig().config.projectAgents === true);
+
+  const parent = resolveRun(parentRef, () => runsDirFrom(values["runs-dir"]));
+  const meta = parent.meta();
+  if (meta.status !== "done") throw new UsageError("That run is not finished. Finish it first (next or resume); another round starts from a finished run.");
+  const request = (parent.readText("request.md") ?? parent.readText("idea.md") ?? "").trim();
+  if (!request) throw new UsageError("That run has no request text to continue from.");
+  // Read back from a run folder: rebuilt into the report's checked shape and filtered again, never used as it is.
+  const stored = parent.exists(ENDING.ideation.file) ? parent.readJson<{ report?: unknown }>(ENDING.ideation.result) : null;
+  const report = stored ? rereadReport(stored.report, [parent.readText("idea.md") ?? "", request]) : null;
+  const next = nextRoundRequest({ request, report, direction, note });
+  if ("error" in next) throw new UsageError(next.error);
+  if (next.idea.length > MAX_PROMPT_CHARS) throw new UsageError(`The next round's request would be ${n(next.idea.length)} characters; the limit is ${n(MAX_PROMPT_CHARS)}.`);
+
+  checkBoardFlags(options, loadRunAgents(options));
+  // Rounds stay together: the new run goes next to the one it continues, unless the person names another folder.
+  const runsDir = values["runs-dir"] || process.env.AGENT_REVIEW_RUNS_DIR ? runsDirFrom(values["runs-dir"]) : path.dirname(parent.dir);
+  const runMode = mode === "parent" ? meta.mode : mode;
+  const store = RunStore.create(runsDir, next.idea, { mode: runMode, options, toolVersion: VERSION, ...(values.title ? { title: values.title } : {}), parent: meta.id });
+  return { store, options, parent, mode: runMode };
+}
+
+/** What a harness is told about a round it just started, next to the first step. */
+export function nextRoundInfo(round: { store: RunStore; parent: RunStore }): Record<string, unknown> {
+  return {
+    continued_from: round.parent.dir,
+    idea_file: round.store.path("idea.md"),
+    idea_note: "This round's request was built from the finished run. Tell the person what it says before you spend their tasks on it.",
+  };
+}
+
+/** continue, inside a coding agent: creates the next round's run and prints its first step. */
+export async function cmdContinueHarness(argv: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: NEXT_ROUND_OPTIONS });
+  const round = createNextRound(values, positionals[0], "harness", true);
+  return printStep(round.store, { projectAgents: round.options.projectAgents }, nextRoundInfo(round));
 }

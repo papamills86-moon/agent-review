@@ -10,6 +10,7 @@ export type ModelRole =
   | "enhance_specialist"
   | "enhance_orchestrator"
   | "synthesis"
+  | "ideation"
   | "agent_generation";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";

@@ -69,3 +69,15 @@ export {
   type CodingBrief,
   type Readiness,
 } from "../board/synthesis.ts";
+
+export {
+  IDEATION_PROMPT,
+  IDEATION_HEADER,
+  buildIdeationMessage,
+  normalizeIdeation,
+  postProcessIdeation,
+  renderIdeation,
+  nextRoundRequest,
+  rereadReport,
+  type IdeationReport,
+} from "../board/ideation.ts";

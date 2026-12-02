@@ -26,6 +26,7 @@ export type ModelRole =
   | "enhance_specialist"
   | "enhance_orchestrator"
   | "synthesis"
+  | "ideation"
   | "agent_generation";
 
 export type Effort = "low" | "medium" | "high";
@@ -55,6 +56,10 @@ export const MODEL_TABLE: Readonly<Record<ModelRole, ModelEntry>> = {
   // Base budget; see enhanceOrchestratorBudget() in enhance.ts.
   enhance_orchestrator: { provider: "anthropic", model: "claude-sonnet-5-5", max_tokens: 4000,  effort: "low",    thinking: "adaptive", fallbacks: true },
   synthesis:            { provider: "anthropic", model: "claude-opus-5-5",   max_tokens: 16000, effort: "low",    thinking: "adaptive", fallbacks: true },
+  // The ideation report (ideation.ts): a person reads it, no agent executes it, so it is short (about 900
+  // output tokens asked for) and the verdict's model writes it. The cap leaves room for Sonnet's thinking.
+  // Not compared with Opus on live runs yet.
+  ideation:             { provider: "anthropic", model: "claude-sonnet-5-5", max_tokens: 6000,  effort: "low",    thinking: "adaptive", fallbacks: true },
   // 600 on Haiku 4.5.
   agent_generation:     { provider: "anthropic", model: "claude-haiku-5-5",  max_tokens: 800,   effort: "medium", thinking: "disabled", fallbacks: false },
 };

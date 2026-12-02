@@ -43,7 +43,7 @@ export const AGENT_ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
  * called "verdict" or "synthesis" would still read as one of the board's steps.
  */
 export const RESERVED_IDS: ReadonlySet<string> = new Set([
-  "board", "compress", "compressed", "enhance", "idea", "orchestrator", "prompt", "request",
+  "board", "compress", "compressed", "enhance", "idea", "ideation", "orchestrator", "prompt", "request",
   "review", "reviewer", "reviewers", "summary", "synthesis", "verdict",
   // The brief cites its sources by id, and "user" there means the person: a review under that id is dropped
   // (RESERVED_SOURCES in the shared synthesis module; a test keeps the two lists in step).

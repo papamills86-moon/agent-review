@@ -58,11 +58,12 @@ agent-review-board run --file idea.md --out prompt.md
 | Flag | Effect |
 |------|--------|
 | `--title "<a few words>"` | Name the run folder yourself (`run` and `start`). Without it the folder is named from the idea's own first telling words |
+| `--outcome prompt\|ideation` | What the run ends in: a coding-agent prompt (default), or an ideation report for you (see below) |
 | `--no-enhance` | Skip the refine-and-ask step and review the idea as written |
 | `--ask` / `--no-ask` | Ask the follow-up questions or carry them into the prompt as open assumptions (default: ask when on a terminal) |
 | `--include ids`, `--exclude ids` | Force reviewers on or off (comma-separated; Security cannot be excluded) |
 | `--project-agents` | Also use reviewers from `./.agent-review/agents/` |
-| `--synthesis-effort low\|medium\|high\|xhigh\|max` | How hard the model thinks while writing the prompt (default medium) |
+| `--synthesis-effort low\|medium\|high\|xhigh\|max` | How hard the model thinks while writing the prompt (default medium). It does not change the ideation report |
 | `--json` | Print a JSON summary instead of the prompt |
 | `--concurrency N` | Parallel calls (default 5; lower it if a new key hits rate limits) |
 
@@ -71,7 +72,8 @@ Other commands:
 | Command | What it does |
 |---------|--------------|
 | `resume <run>` | Continue a run that stopped (Ctrl-C, a bad key, no credit, a network failure). Finished calls are never repeated |
-| `regenerate <run>` | Write the coding prompt again from the same reviews; the old one is kept in `history/` |
+| `regenerate <run> [--outcome prompt\|ideation]` | Write the run's ending again from the same reviews, or its other ending: one call, and the old file is kept in `history/` |
+| `continue <run> [--direction N] [--note "..."]` | Another round: a new run from a finished one (see below) |
 | `answer <run> --file answers.json` | Answer a waiting run's questions (a JSON array of strings), then `resume` |
 | `runs list`, `runs show <run>` | Past runs, with per-phase tokens and cost |
 | `agents list`, `agents show <id>` | The built-in reviewers and yours |
@@ -83,15 +85,31 @@ Other commands:
 
 When a model call keeps failing for a reason that may pass (network, rate limit, overload, timeout), the run stops instead of writing the prompt from a partial board; `resume` tries those calls again and keeps everything that finished. Ctrl-C works the same way, at a question too. Unknown or conflicting `--include` and `--exclude` ids are refused before anything is created or paid for. A failure that another try cannot fix (every reviewer declined or gave nothing readable, a reviewer the board needs is gone) says so and does not point you at `resume`; in the harness JSON such a step has `retryable: false` and no `retry_command`. If the model declines to write the coding prompt, `resume` asks it again.
 
-Continue only runs you created. A run folder is plain files and everything in it goes into the prompt, so a command never follows a symbolic link inside one, and a run's own `run.json` cannot turn on a project's reviewers: pass `--project-agents` again to `resume`, `regenerate`, `answer` or `next` for a run that uses them (a run started with the flag refuses to pick its board without it, or when one of the project reviewers it started with is not loaded now). The commands the tool prints carry the flag only when you passed it yourself, never because a run folder asks for it. Project reviewers are read from `.agent-review/agents/` in the current folder, so continue such a run from the folder it was started in. The default runs folder is refused when `.agent-review` or `.agent-review/runs` is a symbolic link, because a cloned project can carry one; name the folder yourself with `--runs-dir` (or `AGENT_REVIEW_RUNS_DIR`) if you really keep runs elsewhere. A run you name by its own folder path is never looked up through the default folder, so it keeps working, and `doctor` reports the link instead of stopping. A run made by an earlier build with a different folder layout is refused with a message: start a new run.
+### An ideation report instead of a prompt
+
+```bash
+agent-review-board run --outcome ideation "Something like a habit tracker, but for teams"
+agent-review-board regenerate last --outcome ideation      # from a finished run's reviews: one call
+agent-review-board continue last --direction 2 --note "iOS only"   # another round, on one direction
+```
+
+For an idea that is too early to hand to a coding agent. Refine, questions, board, reviews and verdict are the same; only the last call differs. It writes `ideation.md` (and no `prompt.md`): where the idea stands, three to five directions with what each gives up and its size, the questions to decide first with who can answer each and a default, what the board would not accept, one small next step, and "Run this next", a request for the recommended direction. Code renders it from a checked shape through the same filters as the prompt (no pipe-to-shell commands, no credential-shaped strings, no links to hosts you did not write, citations only to reviewers that sat), and adds a fixed header saying it is not a coding prompt. There is no readiness word, plan or acceptance criteria.
+
+You choose the ending; the tool never does. When a coding prompt comes back blocked or investigation only, one warning line says the report exists, and `regenerate <run> --outcome ideation` then writes it from the reviews you already paid for. A run folder can hold both files; `regenerate` without the flag rewrites whichever the run ended in last.
+
+`continue <run>` starts the next round as a new run, next to the finished one, with `-2`, `-3` on the folder name when the title is the same. Its idea is built by code, with no model call: the report's "Run this next" text; or, with `--direction N`, the request the finished run reviewed, narrowed to that direction; in both cases followed by your `--note`. A run that ended in a prompt has no directions and continues on `--note` alone. The new run takes the usual flags (`--title`, `--outcome`, `--include`, `--exclude`, `--ask`), ends in a coding prompt unless you say `--outcome ideation`, and records the run it follows (`runs show`). It has no `--no-enhance`: part of its request was written by a model from reviewer text, so it always passes the input safety screen like any new idea. Read `idea.md` in the new run folder if you want to see exactly what it started from.
+
+Continue only runs you created. A run folder is plain files and everything in it goes into the prompt, so a command never follows a symbolic link inside one, and a run's own `run.json` cannot turn on a project's reviewers: pass `--project-agents` again to `resume`, `regenerate`, `continue`, `answer` or `next` for a run that uses them (a run started with the flag refuses to pick its board without it, or when one of the project reviewers it started with is not loaded now). The commands the tool prints carry the flag only when you passed it yourself, never because a run folder asks for it. Project reviewers are read from `.agent-review/agents/` in the current folder, so continue such a run from the folder it was started in. The default runs folder is refused when `.agent-review` or `.agent-review/runs` is a symbolic link, because a cloned project can carry one; name the folder yourself with `--runs-dir` (or `AGENT_REVIEW_RUNS_DIR`) if you really keep runs elsewhere. A run you name by its own folder path is never looked up through the default folder, so it keeps working, and `doctor` reports the link instead of stopping. A run made by an earlier build with a different folder layout is refused with a message: start a new run.
 
 Windows has not been tested. Printed commands use forward slashes and are quoted for PowerShell and Git Bash; a path that contains `$`, a backtick or `%` is not safe to paste into cmd.exe.
 
 ## Cost
 
-Every call's tokens go to `usage.jsonl` in the run folder, including calls that failed or were cancelled after the response started (marked `partial`; their output count is what had been reported when they stopped, so it can be lower than the bill). The end of each run prints tokens and an estimated cost per phase (enhancement, review, coding prompt) from a price table checked on 2026-11-29. Prices change; the estimate is not a bill.
+Every call's tokens go to `usage.jsonl` in the run folder, including calls that failed or were cancelled after the response started (marked `partial`; their output count is what had been reported when they stopped, so it can be lower than the bill). The end of each run prints tokens and an estimated cost per phase (enhancement, review, final step) from a price table checked on 2026-11-29. Prices change; the estimate is not a bill.
 
 Models come from the board's shared table: Haiku 5.5 for the reviewers and small steps, Sonnet 5.5 at effort low for the two verdicts, and Opus 5.5 for the coding prompt. The table's own setting for the coding prompt is effort low; this tool defaults to medium with a 32,000-token cap (64,000 at `xhigh` or `max`). From earlier token counts a run should cost roughly $0.25 to $0.40 at medium and about $0.18 at `--synthesis-effort low`. Those figures are estimates, not measurements; the end-of-run line shows the real numbers.
+
+The ideation report is written by Sonnet 5.5 at effort low with a 6,000-token cap (`models.ideation` in the config changes it), so a run that ends in a report skips the Opus call, which is most of a normal run's cost. From the price table that last call should come to a few cents; that too is an estimate, and whether Sonnet's report is as good as Opus's has not been compared on live runs.
 
 ## Where files live
 
@@ -102,7 +120,7 @@ Models come from the board's shared table: Haiku 5.5 for the reviewers and small
 | A project's reviewers | `.agent-review/agents/` in the project (used only with `--project-agents`) |
 | Runs | `.agent-review/runs/<id>/` in the folder you run from (`--runs-dir` or `AGENT_REVIEW_RUNS_DIR` to move them). The id is the date and a short title, such as `2026-12-01-task-manager-teams`: at most four words and 24 characters, taken from `--title` or from the idea, with `-2`, `-3` added when the name is taken that day. Every run folder gets its own `.gitignore` of `*` (and `runs/` gets one when it has none), so runs stay out of git unless you delete those files |
 
-A run folder holds the idea, every task and answer, the board, the reviews, the verdict, the brief and `prompt.md`. Delete a run folder to delete everything about that run.
+A run folder holds the idea, every task and answer, the board, the reviews, the verdict, and its ending: the brief and `prompt.md`, or the report and `ideation.md`, or both. Delete a run folder to delete everything about that run.
 
 ## Reviewers
 
@@ -116,7 +134,7 @@ A reviewer is a Markdown file with an id, a name and tags, then its instructions
 npm run typecheck
 npm test            # node:test through tsx, with a mock model; no network
 npm run build       # dist/ and the skill's copy of the script
-npm run check:board # four offline scripts over src/board (selection, prompts, parsing, the brief); plain Node 22.18+
+npm run check:board # five offline scripts over src/board (selection, prompts, parsing, the brief, the ideation report); plain Node 22.18+
 npm run check       # all of the above, plus a check that the committed skill script is current
 ```
 

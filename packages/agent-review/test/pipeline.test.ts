@@ -30,7 +30,7 @@ test("API mode: the whole pipeline runs to a prompt, every call is in usage.json
     const usage = readUsage(store);
     assert.equal(usage.length, client.calls.length);
     const phases = summarizeUsage(usage).byPhase.map((p) => p.phase);
-    assert.deepEqual(phases, ["enhancement", "review", "coding prompt"]);
+    assert.deepEqual(phases, ["enhancement", "review", "final step"]);
     // Questions were not asked, so they are carried into the brief as unconfirmed.
     const synthTask = client.calls.find((c) => c.role === "synthesis") as ModelTask;
     assert.match(synthTask.user, /Unanswered question: Who are the users\?/);

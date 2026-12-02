@@ -36,7 +36,7 @@ export interface LoadedConfig {
   warnings: string[];
 }
 
-const ROLES: ModelRole[] = ["reviewer", "compress", "verdict", "enhance_specialist", "enhance_orchestrator", "synthesis", "agent_generation"];
+const ROLES: ModelRole[] = ["reviewer", "compress", "verdict", "enhance_specialist", "enhance_orchestrator", "synthesis", "ideation", "agent_generation"];
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 export class ConfigError extends Error {

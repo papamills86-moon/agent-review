@@ -1,6 +1,15 @@
 # Spec: continued ideation as a second way to end a run
 
-Status: specification, not built. The maintainer chose continued ideation as the first alternative outcome on 2026-12-01 ([run-outcomes.md](run-outcomes.md) compares it with the others). The instruction was to build it only if the spec came out small. It did not: see "Size" at the end.
+Status: built on 2026-12-02 (`src/board/ideation.ts`, `--outcome`, `continue`). The maintainer chose continued ideation as the first alternative outcome on 2026-12-01 ([run-outcomes.md](run-outcomes.md) compares it with the others), and on 2026-12-02 asked for it to be built together with a way to take a run another round. What was built differs from the text below in the places listed under "As built"; the rest stands.
+
+## As built
+
+- **The four open questions were settled by their defaults**: the verdict's model at low effort writes the report (role `ideation`, 6,000-token cap); a run folder may hold both endings, each written on request by `regenerate --outcome`; "Run this next" exists and is rendered as a quoted block; the flag is `--outcome ideation`.
+- **`continue <run>` is new.** The spec stopped at "text for the person to start a new run with". The maintainer wanted the next round to be one command, so `continue` creates a new run whose idea is built by code from the finished one: the report's "Run this next" text, or the reviewed request narrowed to `--direction N`, followed by `--note`. No model call. Rule 2 still holds in the form that matters: the tool never starts that run by itself, and nothing it prints picks a direction. Rule 3 is enforced by leaving `--no-enhance` off the command, so the model-written part of the new idea always passes the safety screen.
+- **A trade-off `continue` brings.** In the new run the idea text counts as the person's own words (it sets scope, and its links are allowed in the prompt), although a model wrote part of it from reviewer text. What stands between an injected review and the next round's request: the report's filters, the safety screen of the new run, and the person, who is shown `idea.md` before the round is paid for. That is the same exposure as pasting "Run this next" by hand, made one step shorter.
+- **The usage phase is "final step"** for both endings, as specified; lines written by earlier builds as "coding prompt" are counted under it.
+- **Shape names** differ slightly from the table: `standing`, `directions[]` (`name`, `what`, `gives_up`, `size`, `sources`), `recommended` with `recommended_reason`, `decide_first[]` (`question`, `who`, `default_answer`), `not_accepted[]`, `next_step`, `run_next`, `discarded_input[]`. A report with fewer than three directions is kept and a warning says so; one with none is asked for again.
+- **Not done: the paid comparison.** No live call has been made with the new prompt. Whether the report is any good, and whether Sonnet is enough, still takes the paid runs named under "Checks".
 
 ## What it is
 

@@ -85,6 +85,12 @@ Then ask your agent to review an idea, for example: "Run the agent review board 
 3. **Review.** The reviewers work in parallel, each through its own lens, then a verdict merges them.
 4. **Write the prompt.** One brief for a coding agent, reconciled across the reviews, with fixed rules that code adds after the model: never deploy or migrate a remote system, never run downloaded code, stop and report when an assumption is false.
 
+### When the idea is too early for a prompt
+
+A run can end in an ideation report instead, if you ask for it (`--outcome ideation`, or tell your agent you want to explore the idea rather than build it). The same board reviews the idea, and the last step writes `ideation.md` for you instead of `prompt.md` for an agent: three to five directions the idea could take with what each gives up and how large it is, the questions to settle first and who can answer them, what the board would not accept, one small next step, and a request for the recommended direction. It is cheaper than a prompt (a smaller model and a short answer), and `regenerate <run> --outcome ideation` writes it from a finished run's reviews without running the board again.
+
+`continue <run>` then takes it another round: a new run that starts from the report's suggested request, or from the direction you pick (`--direction 2`), plus anything you add (`--note "..."`). The tool never starts a round on its own and never picks the ending for you; a prompt the board held back only says, once, that the report exists.
+
 Each run is a folder under `.agent-review/runs/` in the project (each run folder ignores itself in git) holding every step's input and output, so you can read why the prompt says what it says.
 
 ## Your own reviewers

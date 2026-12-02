@@ -22,7 +22,8 @@
     "check:synthesis": "node scripts/check-synthesis.ts",
     "check:parse": "node scripts/check-parse.ts",
     "check:prompts": "node scripts/check-prompts.ts",
-    "check:board": "npm run check:selection && npm run check:synthesis && npm run check:parse && npm run check:prompts",
+    "check:ideation": "node scripts/check-ideation.ts",
+    "check:board": "npm run check:selection && npm run check:synthesis && npm run check:parse && npm run check:prompts && npm run check:ideation",
     "check": "npm run check:board && npm run typecheck && npm test && node build.mjs --check",
     "prepare": "node build.mjs"
   },

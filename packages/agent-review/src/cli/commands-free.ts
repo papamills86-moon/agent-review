@@ -200,15 +200,19 @@ export async function cmdRuns(argv: string[]): Promise<number> {
         board: board?.members.map((m) => m.id) ?? null,
         readiness: result?.readiness ?? null,
         prompt_file: store.exists("prompt.md") ? store.path("prompt.md") : null,
+        ideation_file: store.exists("ideation.md") ? store.path("ideation.md") : null,
+        parent: meta.parent ?? null,
       });
       return EXIT.ok;
     }
     out(`Run      ${store.dir}\nStatus   ${meta.status} (${meta.mode} mode)\nCreated  ${meta.created_at}`);
     if (meta.error) out(`Error    ${meta.error.message}`);
-    out(`Options  enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
+    if (meta.parent) out(`Follows  ${meta.parent}`);
+    out(`Options  ${meta.options.outcome === "ideation" ? "outcome ideation, " : ""}enhance ${meta.options.enhance ? "on" : "off"}, ask ${meta.options.ask ? "on" : "off"}${meta.options.include.length ? `, include ${meta.options.include.join(",")}` : ""}${meta.options.exclude.length ? `, exclude ${meta.options.exclude.join(",")}` : ""}`);
     if (board) out(`Board    ${board.members.map((m) => m.id).join(", ")}`);
     if (result) out(`Ready    ${result.readiness}`);
     if (store.exists("prompt.md")) out(`Prompt   ${store.path("prompt.md")}`);
+    if (store.exists("ideation.md")) out(`Report   ${store.path("ideation.md")}`);
     for (const l of usageLines(store)) out(l);
     return EXIT.ok;
   }

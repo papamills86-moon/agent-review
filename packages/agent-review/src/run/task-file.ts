@@ -11,9 +11,9 @@ export interface TaskFileInput {
   previousError?: string | null;
 }
 
-/** Small tasks can go to a fast model; the verdict and the brief deserve the strongest one the harness has. */
+/** Small tasks can go to a fast model; the verdict, the brief and the ideation report deserve the strongest one the harness has. */
 export function suggestedTier(task: ModelTask): "fast" | "strong" {
-  return task.role === "verdict" || task.role === "synthesis" || task.role === "enhance_orchestrator" ? "strong" : "fast";
+  return task.role === "verdict" || task.role === "synthesis" || task.role === "ideation" || task.role === "enhance_orchestrator" ? "strong" : "fast";
 }
 
 export function renderTaskFile(input: TaskFileInput): string {

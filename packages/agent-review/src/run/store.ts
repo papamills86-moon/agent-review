@@ -14,6 +14,10 @@ export const RUN_FORMAT_VERSION = 2;
 export type RunMode = "api" | "harness";
 export type RunStatus = "in_progress" | "needs_answers" | "done" | "failed";
 
+/** What a run ends in: one prompt for a coding agent, or an ideation report for the person. */
+export const OUTCOMES = ["prompt", "ideation"] as const;
+export type Outcome = typeof OUTCOMES[number];
+
 export interface RunOptions {
   enhance: boolean;
   /** Stop and ask the clarifying questions (TTY or harness); otherwise carry them as open assumptions. */
@@ -29,6 +33,8 @@ export interface RunOptions {
    * without it. Nothing in run.json can load a reviewer.
    */
   projectAgentIds?: string[];
+  /** The ending the person chose. Absent in runs made before there was a choice: those end in a coding prompt. */
+  outcome?: Outcome;
 }
 
 export interface RunMeta {
@@ -41,6 +47,8 @@ export interface RunMeta {
   tool_version: string;
   options: RunOptions;
   error?: { kind: string; message: string } | null;
+  /** The run this one continues (the continue command). A label for listings: nothing is read from that run again. */
+  parent?: string;
 }
 
 export class RunError extends Error {
@@ -334,6 +342,8 @@ export class RunStore {
       include: idList(o.include),
       projectAgents: o.projectAgents === true,
       ...(Array.isArray(o.projectAgentIds) ? { projectAgentIds: idList(o.projectAgentIds) } : {}),
+      // One of the two words, or the run is not one this build can finish: an ending is never guessed.
+      outcome: o.outcome === undefined ? "prompt" : o.outcome === "prompt" || o.outcome === "ideation" ? o.outcome : notOurs(),
     };
     return {
       version: RUN_FORMAT_VERSION,
@@ -345,6 +355,7 @@ export class RunStore {
       tool_version: typeof raw.tool_version === "string" ? oneLine(raw.tool_version, 40) : "",
       options,
       error: e ? { kind: oneLine(e.kind, 40), message: oneLine(e.message, 600) } : null,
+      ...(typeof raw.parent === "string" && RUN_ID_RE.test(raw.parent) ? { parent: raw.parent } : {}),
     };
   }
 
@@ -354,7 +365,7 @@ export class RunStore {
     return next;
   }
 
-  static create(runsDir: string, idea: string, init: { mode: RunMode; options: RunOptions; toolVersion: string; title?: string }): RunStore {
+  static create(runsDir: string, idea: string, init: { mode: RunMode; options: RunOptions; toolVersion: string; title?: string; parent?: string }): RunStore {
     const root = path.resolve(runsDir);
     fs.mkdirSync(root, { recursive: true });
     // Runs hold the idea text and every review: keep them out of git unless the person opts in.
@@ -374,6 +385,7 @@ export class RunStore {
       tool_version: init.toolVersion,
       options: init.options,
       error: null,
+      ...(init.parent && RUN_ID_RE.test(init.parent) ? { parent: init.parent } : {}),
     };
     store.writeJson("run.json", meta);
     // With no idea yet (harness start), idea.md is left for the harness to create:
