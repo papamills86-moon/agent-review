@@ -3,7 +3,7 @@
 
 import path from "node:path";
 import { shield } from "../core/redact.ts";
-import { REVIEWERS } from "../core/board.ts";
+import { DEFAULT_TIER, REVIEWERS, TIER_CHOICES, TIERS, isTierChoice, type ReviewTier, type TierChoice } from "../core/board.ts";
 import { resolveModelTable } from "../core/models.ts";
 import type { Effort, ModelRole, ModelRoleConfig } from "../providers/types.ts";
 import { loadCustomAgents, type CustomReviewer } from "../storage/agents-store.ts";
@@ -19,6 +19,13 @@ export function parseEffort(v: string | undefined): Effort | undefined {
   if (v === undefined) return undefined;
   if (!(EFFORTS as string[]).includes(v)) throw new UsageError(`--synthesis-effort must be one of ${EFFORTS.join(", ")}`);
   return v as Effort;
+}
+
+/** --tier, or the user config's tier, or standard. A project folder cannot set it. */
+export function parseTier(v: unknown): TierChoice {
+  if (v === undefined) return loadUserConfig().config.tier ?? DEFAULT_TIER;
+  if (!isTierChoice(v)) throw new UsageError(`--tier must be one of ${TIER_CHOICES.join(", ")}`);
+  return v;
 }
 
 export function parseConcurrency(v: string | undefined, fallback: number): number {
@@ -48,11 +55,15 @@ export function loadUserConfig(): LoadedConfig {
   return configReader();
 }
 
-/** The model table after the CLI defaults, the config and the flags. xhigh and max need room to think. */
-export function modelTable(loaded: LoadedConfig, synthesisEffort?: Effort): Record<ModelRole, ModelRoleConfig> {
+/**
+ * The model table after the CLI defaults, the run's review tier, the config and the flags.
+ * The person's own settings come after the tier, so a tier never replaces a model they chose.
+ * xhigh and max need room to think.
+ */
+export function modelTable(loaded: LoadedConfig, synthesisEffort?: Effort, tier: ReviewTier = DEFAULT_TIER): Record<ModelRole, ModelRoleConfig> {
   const flags: Partial<Record<ModelRole, RoleOverride>> = {};
   if (synthesisEffort) flags.synthesis = { effort: synthesisEffort };
-  const table = resolveModelTable(loaded.config.models, flags);
+  const table = resolveModelTable(TIERS[tier].models, loaded.config.models, flags);
   const s = table.synthesis;
   if ((s.effort === "xhigh" || s.effort === "max") && s.max_tokens < 64000) table.synthesis = { ...s, max_tokens: 64000 };
   return table;

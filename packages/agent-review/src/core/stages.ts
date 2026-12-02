@@ -35,11 +35,14 @@ import {
   reviewerUserContent,
   closeReviewers,
   selectBoard,
+  DEFAULT_TIER,
+  tierCaps,
   specialistUserContent,
   type BoardMember,
   type BoardSelection,
   type CodingBrief,
   type Readiness,
+  type ReviewTier,
   type SpecialistId,
   type SynthesisInput,
 } from "./board.ts";
@@ -168,6 +171,28 @@ export function screenBlock(specialists: Partial<Record<SpecialistId, Record<str
 }
 
 /**
+ * The refine step of a tier that runs the safety screen alone: no rewrite, no
+ * questions, the idea is reviewed as written. The level and the flags are the
+ * screen's, through the same gate as a full pass, so a screen that failed,
+ * declined or was cut off counts as "caution", never "clean". Call it after
+ * screenBlock() said the screen does not block.
+ */
+export function screenOnlyResult(specialists: Partial<Record<SpecialistId, Record<string, unknown>>>): EnhanceResult {
+  const gated = applySecurityGate({ enhancement_status: "partial", security_flags: [] }, normalizeSpecialists({ prompt_security: specialists.prompt_security ?? {} }));
+  const level = gated.overall_security_level;
+  return {
+    enhancement_status: "partial",
+    refined_prompt: "",
+    follow_up_questions: [],
+    changes_made: [],
+    security_flags: strs(gated.security_flags),
+    overall_security_level: level === "clean" || level === "caution" || level === "blocked" ? level : "caution",
+    inferred_intent: "",
+    unresolved_assumptions: [],
+  };
+}
+
+/**
  * The orchestrator's answer, after the security gate the hosted function also
  * applies in code: the level is the stricter of the orchestrator's and the
  * safety screen's, and a blocked screen blocks the result whatever the
@@ -227,11 +252,13 @@ export class BoardError extends Error {
 }
 
 /** selectBoard() plus reviewers the person forces on. The board never exceeds MAX_REVIEWERS. */
-export function pickBoard(text: string, custom: CustomReviewer[], exclude: string[], include: string[]): BoardPick {
+export function pickBoard(text: string, custom: CustomReviewer[], exclude: string[], include: string[], tier: ReviewTier = DEFAULT_TIER): BoardPick {
   const selection = selectBoard({
     text,
     custom_agents: custom.map((c) => ({ id: c.id, name: c.name, tags: c.tags })),
     excluded: exclude,
+    // The tier sets how many seats the text fills. A reviewer the person adds by name still gets a seat, up to MAX_REVIEWERS.
+    caps: tierCaps(tier),
   });
   const members: BoardMember[] = [...selection.members];
   const added: string[] = [];

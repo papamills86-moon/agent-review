@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isTierChoice, type TierChoice } from "../core/board.ts";
 import { isRedactionSafe, redact, redactedJson, REDACTION_MARK, shield } from "../core/redact.ts";
 
 /** 2: reviews moved to review/reviewers/<id>.json and reviewer task ids to reviewer-<id>. */
@@ -29,6 +30,11 @@ export interface RunOptions {
    * without it. Nothing in run.json can load a reviewer.
    */
   projectAgentIds?: string[];
+  /**
+   * How much review the run gets: a tier by name, or "auto" (picked from the idea's text when the run
+   * first advances, then kept in state/tier.json). Absent in runs from before tiers: standard.
+   */
+  tier?: TierChoice;
 }
 
 export interface RunMeta {
@@ -334,6 +340,8 @@ export class RunStore {
       include: idList(o.include),
       projectAgents: o.projectAgents === true,
       ...(Array.isArray(o.projectAgentIds) ? { projectAgentIds: idList(o.projectAgentIds) } : {}),
+      // One of the four words this tool writes, or the run is not ours. A tier never turns the safety screen off, so no value here can.
+      ...(o.tier === undefined ? {} : { tier: isTierChoice(o.tier) ? o.tier : notOurs() }),
     };
     return {
       version: RUN_FORMAT_VERSION,

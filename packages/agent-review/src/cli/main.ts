@@ -22,6 +22,9 @@ your key is read locally and sent only to the model provider.
 Your own key (Anthropic):
   run "<idea>" | --file idea.md | -      Review an idea and write the prompt (prints it)
       --title "a few words"              Name the run folder (default: from the idea's own words)
+      --tier quick|standard|deep|auto    How much review (default standard; auto picks from the idea's text)
+                                         quick: safety screen only, 5 reviewers, a cheaper model writes the prompt
+                                         deep: a full board of 7, more effort on the verdict and the prompt
       --no-enhance                       Skip the refine-and-ask step
       --ask / --no-ask                   Ask the follow-up questions (default: when on a terminal)
       --include ids  --exclude ids       Force reviewers on or off (comma-separated)
@@ -41,7 +44,7 @@ Commands that continue a run take --project-agents again if the run uses the
 project's reviewers; the run folder alone never turns them on.
 
 Free, no model call:
-  board "<idea>"                         Preview which reviewers would sit
+  board "<idea>" [--tier ...]            Preview the tier and which reviewers would sit
   agents list | show <id> | add <file.md> | remove <id> | path
   runs list | show <run>
   config init | show | path

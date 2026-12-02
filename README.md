@@ -85,6 +85,23 @@ Then ask your agent to review an idea, for example: "Run the agent review board 
 3. **Review.** The reviewers work in parallel, each through its own lens, then a verdict merges them.
 4. **Write the prompt.** One brief for a coding agent, reconciled across the reviews, with fixed rules that code adds after the model: never deploy or migrate a remote system, never run downloaded code, stop and report when an assumption is false.
 
+### How much review: tiers
+
+`--tier` on `run`, `start` and `board` sets how much review an idea gets. Without it a run is `standard`, which is the flow described above.
+
+| Tier | Refine step | Board | Verdict and prompt, with your own key | Tasks inside a coding agent |
+|------|-------------|-------|----------------------------------------|-----------------------------|
+| `quick` | The input safety screen only: no rewrite, no questions | 5 seats: the four always-on reviewers and the best-matching specialist | The prompt is written by the verdict's model (Sonnet 5.5, effort medium) | About 7 |
+| `standard` | Full | 6 seats for an idea, 7 for code | Opus 5.5 writes the prompt at effort medium | 12 to 16 |
+| `deep` | Full | 7 seats | Verdict at effort medium, prompt at effort high | 13 to 17 |
+| `auto` | Picks one of the three from the idea's text, with no model call: `quick` for a request under 25 words with no code and at most one matching specialist, `deep` when four or more specialists match, otherwise `standard`. The tier and the reason are printed, and `board --tier auto "<idea>"` previews the pick for free | | | |
+
+What a tier never does: turn the safety screen off (only your own `--no-enhance` skips it), change who is always on the board, or replace a model you set yourself (`models.synthesis` in your config and `--synthesis-effort` come after the tier). `"tier": "auto"` in the config makes it the default for new runs with your key.
+
+Where the money goes, with your own key: the reviewers run on the smallest model and together cost about half a cent, while the prompt is about four fifths of a standard run. So the tiers differ mostly in the model and effort that write the prompt, not in the number of reviewers. Estimated from the real prompt sizes with assumed answer lengths (not measured against the API): about $0.14 for `quick`, $0.32 for `standard` and $0.50 for `deep`. Every run prints its real token counts and cost at the end, so one run per tier on your own idea gives you true numbers. Inside a coding agent the cost is the agent's own usage, and there a tier changes the number of tasks.
+
+The thresholds `auto` uses are guesses. Its known weak spot: a vague one-liner is what the clarifying questions are for, and it is also what `auto` sends to `quick`, which asks none. The prompt still lists what it assumed.
+
 Each run is a folder under `.agent-review/runs/` in the project (each run folder ignores itself in git) holding every step's input and output, so you can read why the prompt says what it says.
 
 ## Your own reviewers
