@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { MAX_REVIEWERS, NEVER_EXCLUDED, REVIEWER_BY_ID, REVIEWERS, TIERS, pickTier } from "../core/board.ts";
-import { BoardError, COVERAGE_HINT, noSpecialistMatched, pickBoard, type BoardPick } from "../core/stages.ts";
+import { BoardError, closeReviewersHint, COVERAGE_HINT, noSpecialistMatched, pickBoard, type BoardPick } from "../core/stages.ts";
 import { idList, listRuns, RunError } from "../run/store.ts";
 import { parseReviewerFile, removeUserAgent, saveUserAgent, serializeReviewer } from "../storage/agents-store.ts";
 import type { LoadedConfig } from "../storage/config.ts";
@@ -53,11 +53,13 @@ export async function cmdBoard(argv: string[]): Promise<number> {
     throw e;
   }
   const bare = noSpecialistMatched(idea, board, csv(values.exclude));
+  const close = closeReviewersHint(idea, board, csv(values.exclude));
   if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists", review_tier: tier, ...(auto ? { review_tier_reason: auto.reason } : {}) });
   else {
     out(`Tier: ${tier}${auto ? ` (auto: ${auto.reason})` : ""}: ${TIERS[tier].summary}`);
     printBoard(board);
     if (bare) err(`\n${COVERAGE_HINT}`);
+    if (close) err(close);
     err("\nNo model was called. A full run picks the board from the refined idea, so it can differ.");
   }
   return EXIT.ok;

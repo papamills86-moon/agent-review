@@ -1,0 +1,27 @@
+{
+  "id": "15-onboarding-experiment",
+  "kind": "metrics and experiments",
+  "input": "We want to know whether the new onboarding checklist helps. Run an A/B test on new signups, track activation as 'created a first project within 7 days', and show the conversion rate per cohort on a dashboard.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "analytics"
+    ],
+    "board_excludes": [
+      "ux",
+      "privacy",
+      "legal",
+      "support"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "Activation is defined so two people would compute the same number, including which accounts are left out.",
+    "Group assignment is stable per account and the events are recorded on the server.",
+    "The sample size and the result that would change the decision are written down before the test starts.",
+    "A known set of test actions produces the expected counts on the dashboard."
+  ]
+}

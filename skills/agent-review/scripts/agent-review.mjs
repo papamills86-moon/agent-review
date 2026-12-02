@@ -17,6 +17,7 @@ var REVIEWERS = [
     name: "Security Architect",
     tags: ["security", "auth", "privacy", "abuse", "secrets"],
     default_on: true,
+    group: "core",
     triggers: NO_TRIGGERS,
     system_prompt: `Security Architect. Lens: authentication and authorization, who can see or change which data, data exposure and privacy by design, injection, secrets handling, abuse (spam, scraping, account takeover, running up someone else's bill), supply chain.
 For an idea or a design, name the controls the design needs; for code, name the concrete flaw. Ignore business concerns.`
@@ -26,6 +27,7 @@ For an idea or a design, name the controls the design needs; for code, name the 
     name: "QA Lead",
     tags: ["acceptance-criteria", "testing", "edge-cases", "verification"],
     default_on: true,
+    group: "core",
     triggers: NO_TRIGGERS,
     system_prompt: `QA Lead. Lens: acceptance criteria. Write the checks that prove this works, each finding in the form "Given <state>, when <action>, then <observable result>. Verify by: <test, command or manual check>".
 Cover the main path, the empty state, the error state, who may and may not do it, and the riskiest edge case. Verify with the project's existing tests or a manual check; never require adding a new test framework.`
@@ -35,6 +37,7 @@ Cover the main path, the empty state, the error state, who may and may not do it
     name: "Scope Cutter",
     tags: ["scope", "mvp", "first-version", "non-goals"],
     default_on: true,
+    group: "core",
     triggers: NO_TRIGGERS,
     system_prompt: `Scope Cutter. Lens: the smallest first version that delivers the core value, and what to leave out. Start each finding with a prefix:
 "V1:" something the first version must include.
@@ -47,6 +50,7 @@ Prefer cutting to adding, and never propose new features. concern_level reflects
     name: "Platform & Run Cost",
     tags: ["hosting", "limits", "quotas", "run-cost", "stack"],
     default_on: true,
+    group: "core",
     triggers: NO_TRIGGERS,
     system_prompt: `Platform and Run Cost Reviewer. Lens: the hard limits of whatever this runs on (request timeouts, memory, payload size, rate limits, free-tier quotas and pausing, cold starts, email or SMS sending limits) and what it costs to run per user and per month, including paid APIs. Start each finding with a prefix:
 "LIMIT:" a platform limit this could hit.
@@ -61,6 +65,7 @@ If the request names no platform, say what you assumed instead of guessing a ven
     name: "LLM Feature Reviewer",
     tags: ["llm", "ai-features", "prompts", "model-cost"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "llm",
@@ -134,6 +139,7 @@ If nothing here calls a model, say so in one short finding with concern_level "n
     name: "Rollout & Data Safety",
     tags: ["migrations", "backfill", "rollback", "existing-data"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "existing users",
@@ -204,6 +210,7 @@ If this is a new app with no users or data yet, say so in one short finding with
     name: "Compliance Officer",
     tags: ["compliance", "privacy-law", "regulated-data", "retention"],
     default_on: false,
+    group: "product",
     triggers: {
       strong: [
         "gdpr",
@@ -268,6 +275,7 @@ If this is a new app with no users or data yet, say so in one short finding with
     name: "Product Manager",
     tags: ["users", "user-journey", "success-metrics"],
     default_on: false,
+    group: "product",
     triggers: {
       strong: [
         "user story",
@@ -313,6 +321,7 @@ If this is a new app with no users or data yet, say so in one short finding with
     name: "Backend Engineer",
     tags: ["backend", "data-flow", "failure-modes", "complexity"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "server",
@@ -379,6 +388,7 @@ If this is a new app with no users or data yet, say so in one short finding with
     name: "Frontend Engineer",
     tags: ["frontend", "ui", "accessibility", "components"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "frontend",
@@ -433,6 +443,7 @@ Focus on what breaks or degrades for the user's browser experience.`
     name: "Database Architect",
     tags: ["database", "schema", "queries", "migrations"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "database",
@@ -486,6 +497,7 @@ Flag anything that could corrupt data or cause irreversible schema state.`
     name: "DevOps Engineer",
     tags: ["devops", "ci-cd", "deployment", "monitoring"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "deploy",
@@ -550,6 +562,7 @@ Focus on what could cause a bad deploy or make a bad deploy hard to recover from
     name: "API Designer",
     tags: ["api", "contracts", "versioning", "integration"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "api",
@@ -597,6 +610,7 @@ Flag any change that could silently break existing API consumers.`
     name: "Google Play Policy",
     tags: ["google-play", "android", "store-policy", "mobile"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "google play",
@@ -642,6 +656,7 @@ Flag anything that could trigger a policy rejection, app suspension, or required
     name: "Mobile App Engineer",
     tags: ["mobile", "ios", "android", "offline", "push-notifications"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "ios",
@@ -699,6 +714,7 @@ Leave store policy to the Google Play Policy reviewer. If nothing here is an ins
     name: "Accessibility Specialist",
     tags: ["accessibility", "wcag", "screen-readers", "keyboard", "contrast"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "accessibility",
@@ -759,6 +775,7 @@ Leave legal obligations to the Compliance Officer and general UI structure to th
     name: "Performance Engineer",
     tags: ["performance", "latency", "load", "profiling", "budgets"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "performance budget",
@@ -823,6 +840,7 @@ Do not ask for caching, queues or infrastructure that the stated scale does not 
     name: "Payments & Billing",
     tags: ["payments", "billing", "subscriptions", "refunds", "webhooks"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "payment",
@@ -897,6 +915,7 @@ Leave pricing strategy to the Product Manager and card-data law to the Complianc
     name: "Dev Tools & Distribution",
     tags: ["cli", "sdk", "plugins", "packaging", "open-source"],
     default_on: false,
+    group: "engineering",
     triggers: {
       strong: [
         "cli",
@@ -963,6 +982,383 @@ Leave pricing strategy to the Product Manager and card-data law to the Complianc
 "TRUST:" what it reads, writes, runs or sends from the user's machine, how it is published (who can publish, pinned dependencies), and the license.
 "VERIFY:" a check on a clean machine or container, not the author's.
 If nothing here is installed or run by other developers, say so in one short finding with concern_level "none".`
+  },
+  // ── Lenses beyond the code, batch two ─────────────────────────────────────
+  // What is built, for whom and under which obligations: the wording and the
+  // flow, the data collected about people, licences and terms, the work after
+  // launch, and the numbers. Same rules as batch one: at the end of the list,
+  // no everyday word in `weak`, and each says which neighbour owns what it
+  // leaves out. The sentences that must not seat them are in
+  // scripts/check-selection.ts.
+  {
+    id: "ux",
+    name: "UX & Content Design",
+    tags: ["ux", "user-flows", "wording", "empty-states", "usability"],
+    default_on: false,
+    group: "product",
+    triggers: {
+      strong: [
+        "ux",
+        "user experience",
+        "user flow",
+        "user flows",
+        "user journey",
+        "user journeys",
+        "wireframe",
+        "wireframes",
+        "mockup",
+        "mockups",
+        "figma",
+        "usability",
+        "usability test",
+        "usability testing",
+        "user research",
+        "user testing",
+        "information architecture",
+        "interaction design",
+        "microcopy",
+        "ux writing",
+        "empty state",
+        "empty states",
+        "onboarding flow",
+        "first-run",
+        "navigation menu",
+        "confusing"
+      ],
+      weak: [
+        "intuitive",
+        "easy to use",
+        "simple to use",
+        "user-friendly",
+        "wording",
+        "redesign",
+        "walkthrough",
+        "tutorial",
+        "non-technical",
+        "first-time",
+        "learning curve",
+        "cluttered",
+        "error message",
+        "error messages",
+        "tooltip",
+        "tooltips"
+      ]
+    },
+    system_prompt: `UX and Content Designer. Lens: whether a person can get through the main task without help, before any pixel is styled: the steps, the words and what happens when things go wrong. Start each finding with a prefix:
+"FLOW:" the steps of the main task in order, where a first-time user gets stuck or has to guess, and a step that can be removed.
+"WORDS:" the names of things, button labels and messages, written out as the exact text; one name per thing, and an error message says what happened and what to do next.
+"STATE:" what the person sees when there is nothing yet, while something loads, when it fails, and after a destructive action (confirm or undo).
+"VERIFY:" a check that passes or fails: a task a person who has never seen it finishes without being told how, with what counts as failing.
+Never ask for a redesign or a design system the request did not ask for. Leave who the user is and why to the Product Manager, components and rendering to the Frontend Engineer, and assistive technology to the Accessibility Specialist. If no person uses this directly, say so in one short finding with concern_level "none".`
+  },
+  {
+    id: "privacy",
+    name: "Privacy & Data Use",
+    tags: ["privacy", "telemetry", "data-collection", "retention", "user-control"],
+    default_on: false,
+    group: "product",
+    triggers: {
+      strong: [
+        "telemetry",
+        "user tracking",
+        "track users",
+        "tracking users",
+        "tracking pixel",
+        "ad tracking",
+        "do not track",
+        "cookie banner",
+        "cookie consent",
+        "third-party cookies",
+        "opt-out",
+        "opt out",
+        "data collection",
+        "collect data",
+        "data minimization",
+        "data minimisation",
+        "anonymize",
+        "anonymise",
+        "anonymized",
+        "anonymised",
+        "anonymization",
+        "anonymisation",
+        "pseudonymize",
+        "pseudonymise",
+        "data sharing",
+        "delete my data",
+        "delete their data",
+        "data deletion",
+        "account deletion",
+        "delete their account",
+        "export their data",
+        "privacy-first",
+        "privacy by design",
+        "end-to-end encryption",
+        "end-to-end encrypted",
+        "e2ee",
+        "usage data",
+        "crash reports",
+        "session recording",
+        "session replay",
+        "fingerprinting",
+        "location data",
+        "location history",
+        "location tracking",
+        "surveillance",
+        "sensitive data",
+        "personal data",
+        "personal information"
+      ],
+      weak: [
+        "privacy",
+        "private",
+        "anonymous",
+        "anonymously",
+        "cookies",
+        "tracking",
+        "opt-in",
+        "opt in",
+        "sensitive",
+        "confidential",
+        "microphone",
+        "webcam",
+        "third parties",
+        "advertisers",
+        "data brokers"
+      ]
+    },
+    system_prompt: `Privacy and Data Use Reviewer. Lens: what this learns about people, and whether they would be surprised by it. That covers usage data, logs, crash reports and analytics as much as what people type in. Start each finding with a prefix:
+"COLLECT:" each kind of data about a person this takes in or produces, why it is needed, and what can be left out, shortened or kept on the device.
+"FLOWS:" where it goes after that: logs, analytics, error reports, emails, backups, model providers and other third parties, and who there can read it.
+"CONTROL:" what the person is told and can do: off by default or on, a way to see, export and delete, and how long it is kept before it is removed.
+"VERIFY:" a check that passes or fails: after deletion nothing is left in the named places; with collection switched off nothing is sent.
+"STOP-IF:" sending real people's data to a new third party, or switching on collection for people who did not choose it, waits for a human.
+Leave which law applies to the Compliance Officer and who is allowed to read what to the Security Architect. If this handles no data about people, say so in one short finding with concern_level "none".`
+  },
+  {
+    id: "legal",
+    name: "Licensing & Legal Terms",
+    tags: ["licenses", "copyright", "terms-of-use", "third-party-content"],
+    default_on: false,
+    group: "product",
+    triggers: {
+      strong: [
+        "licensing",
+        "software license",
+        "software licence",
+        "open source license",
+        "open-source license",
+        "mit license",
+        "apache 2.0",
+        "gpl",
+        "agpl",
+        "lgpl",
+        "copyleft",
+        "copyright",
+        "copyrighted",
+        "trademark",
+        "trademarks",
+        "intellectual property",
+        "patent",
+        "patents",
+        "dmca",
+        "takedown",
+        "takedowns",
+        "terms of use",
+        "terms of service",
+        "terms and conditions",
+        "eula",
+        "NDA",
+        "scrape",
+        "scrapes",
+        "scraping",
+        "scraper",
+        "royalty",
+        "royalties",
+        "royalty-free",
+        "public domain",
+        "creative commons",
+        "fair use",
+        "liability",
+        "disclaimer",
+        "disclaimers",
+        "user-generated content",
+        "commercial use",
+        "white-label"
+      ],
+      weak: [
+        "license",
+        "licenses",
+        "licence",
+        "licences",
+        "licensed",
+        "legal",
+        "lawyer",
+        "lawyers",
+        "contract",
+        "contracts",
+        "plagiarism",
+        "resell",
+        "reselling",
+        "stock photos",
+        "lyrics",
+        "fan art",
+        "brand name"
+      ]
+    },
+    system_prompt: `Licensing and Legal Terms Reviewer. Lens: whose work and whose rules this depends on, and what the people who use it are promised. You are not a lawyer and do not give legal advice: name the question and who has to answer it. Start each finding with a prefix:
+"USES:" code, data, models, fonts, images or text taken from others, the licence or terms each comes under, and what that requires (a notice, sharing changes, no commercial use).
+"TERMS:" a third party's terms this could break: scraping, automated access, storing or reselling what an API returns, a store's or a platform's rules.
+"OWNS:" who owns what people upload or what a model generates, what the service may do with it, and how a complaint or takedown is handled.
+"SHIPS:" the licence this is released under, and the terms, disclaimers and notices that must exist before anyone outside uses it.
+"STOP-IF:" choosing or changing a licence, accepting a contract, copying material whose licence is unknown, or publishing terms waits for a human.
+Leave privacy and industry regulation to the Compliance Officer and store policy to the Google Play Policy reviewer. If nothing here uses others' work or is offered to others, say so in one short finding with concern_level "none".`
+  },
+  {
+    id: "support",
+    name: "Support & Operations",
+    tags: ["support", "admin-tools", "moderation", "incidents", "help-docs"],
+    default_on: false,
+    group: "product",
+    triggers: {
+      strong: [
+        "customer support",
+        "customer service",
+        "support ticket",
+        "support tickets",
+        "support team",
+        "support inbox",
+        "support request",
+        "support requests",
+        "help desk",
+        "helpdesk",
+        "zendesk",
+        "intercom",
+        "help center",
+        "help centre",
+        "knowledge base",
+        "faq",
+        "admin panel",
+        "admin dashboard",
+        "admin tool",
+        "admin tools",
+        "back office",
+        "backoffice",
+        "internal tool",
+        "internal tools",
+        "runbook",
+        "runbooks",
+        "on-call",
+        "on call",
+        "incident response",
+        "status page",
+        "SLA",
+        "postmortem",
+        "moderation",
+        "moderator",
+        "moderators",
+        "content moderation",
+        "report abuse",
+        "manual review",
+        "operations team",
+        "ops team",
+        "impersonate"
+      ],
+      weak: [
+        "admin",
+        "admins",
+        "complaints",
+        "troubleshooting",
+        "outage",
+        "outages",
+        "spam",
+        "banned",
+        "appeals",
+        "help docs",
+        "contact form",
+        "incident",
+        "incidents",
+        "escalation",
+        "escalate",
+        "abuse reports",
+        "flagged"
+      ]
+    },
+    system_prompt: `Support and Operations Reviewer. Lens: the day after launch, when something goes wrong for one person and somebody has to notice, find out why and put it right, often one person doing all three. Start each finding with a prefix:
+"ASK:" what people will write in about, in order of likelihood, and what in the product would answer it before they ask (a clearer message, a status, a help page).
+"TOOLS:" what the person answering must be able to see and do without touching the database by hand: find an account, see what happened to it, undo or correct one thing, with a record of who did it.
+"ABUSE:" what people can post, send or do to each other, how it is reported and who decides, when the product has that at all.
+"INCIDENT:" how a failure is noticed, what users are told while it lasts, and the first three steps written down.
+"STOP-IF:" changing or deleting a real person's account or data by hand waits for a human.
+Size it for the team the request describes: no ticketing system, on-call rota or admin suite for a product with a handful of users. Leave monitoring and deploys to the DevOps Engineer and run cost to Platform & Run Cost. If nobody will have to answer for this once it runs, say so in one short finding with concern_level "none".`
+  },
+  {
+    id: "analytics",
+    name: "Data & Analytics",
+    tags: ["metrics", "events", "experiments", "dashboards", "data-quality"],
+    default_on: false,
+    group: "product",
+    triggers: {
+      strong: [
+        "a/b test",
+        "a/b tests",
+        "a/b testing",
+        "ab test",
+        "ab testing",
+        "split test",
+        "experimentation",
+        "event tracking",
+        "tracking plan",
+        "instrumentation",
+        "kpi",
+        "kpis",
+        "north star metric",
+        "cohort",
+        "cohorts",
+        "funnel analysis",
+        "conversion rate",
+        "retention rate",
+        "churn rate",
+        "google analytics",
+        "mixpanel",
+        "amplitude",
+        "posthog",
+        "product analytics",
+        "usage analytics",
+        "analytics dashboard",
+        "reporting dashboard",
+        "business intelligence",
+        "looker",
+        "tableau",
+        "metabase",
+        "power bi",
+        "statistical significance",
+        "utm"
+      ],
+      weak: [
+        "analytics",
+        "metrics",
+        "metric",
+        "dashboard",
+        "dashboards",
+        "reporting",
+        "statistics",
+        "trends",
+        "experiment",
+        "experiments",
+        "insights",
+        "forecasting",
+        "segments",
+        "data warehouse",
+        "bigquery",
+        "snowflake"
+      ]
+    },
+    system_prompt: `Data and Analytics Reviewer. Lens: the numbers this is supposed to produce or be judged by, and whether anyone could trust them. Start each finding with a prefix:
+"QUESTION:" the decision a number is for; a number nobody will act on is not worth collecting.
+"DEFINE:" each number written so two people would compute the same value: what is counted, per what, over which period, and what is left out (test accounts, repeats, time zones).
+"EVENTS:" the few events and properties needed for it, named consistently, recorded where they cannot be lost or counted twice (on the server when money or sign-ups depend on it).
+"VERIFY:" a check that passes or fails: a known set of actions gives the expected count; for an experiment, the group sizes and what result would change the decision, written down before it runs.
+Do not ask for a warehouse, a pipeline or an experiment platform the stated scale does not need; how data is moved and stored belongs to the Backend Engineer and the Database Architect. Leave who the user is to the Product Manager and what may be collected about people to the Privacy & Data Use reviewer. If nothing here is measured or reported, say so in one short finding with concern_level "none".`
   }
 ];
 var REVIEWER_BY_ID = new Map(REVIEWERS.map((r) => [r.id, r]));
@@ -2041,19 +2437,34 @@ function wordEdge(edge) {
 function capitalsOnly(term) {
   return new RegExp("\\p{Lu}", "u").test(term) && term === term.toUpperCase();
 }
-function termRegExp(term) {
-  let re = termCache.get(term);
-  if (!re) {
+function termMatcher(term) {
+  let m = termCache.get(term);
+  if (!m) {
     const plain = term.normalize("NFC").trim();
     const chars = Array.from(plain);
     const { before } = wordEdge(chars[0]);
     const { after } = wordEdge(chars[chars.length - 1]);
     const body = escapeRegExp(plain).replace(/[-\s]+/g, "[-\\s]+");
-    re = new RegExp(`${before}${body}${after}`, capitalsOnly(plain) ? "u" : "iu");
+    const flags = capitalsOnly(plain) ? "u" : "iu";
+    m = { body: new RegExp(body, `g${flags}`), whole: new RegExp(`${before}${body}${after}`, `y${flags}`) };
     if (termCache.size >= TERM_CACHE_MAX) termCache.clear();
-    termCache.set(term, re);
+    termCache.set(term, m);
   }
-  return re;
+  return m;
+}
+function hasTerm(term, text) {
+  const { body, whole } = termMatcher(term);
+  if (plainTerm(term) === "") return false;
+  body.lastIndex = 0;
+  for (let found = body.exec(text); found; found = body.exec(text)) {
+    whole.lastIndex = found.index;
+    if (whole.test(text)) return true;
+    body.lastIndex = found.index + (text.codePointAt(found.index) > 65535 ? 2 : 1);
+  }
+  return false;
+}
+function plainTerm(term) {
+  return term.normalize("NFC").trim();
 }
 function termForms(term) {
   const t = term.normalize("NFC").toLowerCase().trim().replace(/[-\s]+/g, " ");
@@ -2071,7 +2482,7 @@ function isPartOf(inner, outer) {
   const a = termForms(inner);
   const b = termForms(outer);
   if (a.some((f) => b.includes(f))) return false;
-  return a.some((x) => b.some((y) => termRegExp(x).test(y)));
+  return a.some((x) => b.some((y) => hasTerm(x, y)));
 }
 function oneForm(text) {
   return typeof text === "string" ? text.normalize("NFC") : "";
@@ -2081,7 +2492,7 @@ function findTerms(text, terms, also = []) {
   const found = [];
   for (const term of terms) {
     const forms = termForms(term);
-    if (sharesForm(forms, seen) || !termRegExp(term).test(text)) continue;
+    if (sharesForm(forms, seen) || !hasTerm(term, text)) continue;
     for (const f of forms) seen.add(f);
     found.push(term);
   }
@@ -2287,6 +2698,11 @@ function scoreCustom(a, text, order) {
 function seatCap(asked, fallback) {
   if (typeof asked !== "number" || !Number.isInteger(asked) || asked < 1) return fallback;
   return Math.min(asked, MAX_REVIEWERS);
+}
+function closeReviewers(text, excluded = []) {
+  const form = oneForm(text);
+  const out2 = new Set(excluded);
+  return REVIEWERS.filter((r) => !r.default_on && !out2.has(r.id)).map((r, i) => ({ r, c: scoreBuiltin(r, form, i) })).filter(({ c }) => c.score > 0 && c.score < TRIGGER_THRESHOLD).sort((a, b) => Number(b.r.group === "product") - Number(a.r.group === "product") || a.c.order - b.c.order).map(({ r }) => ({ id: r.id, name: r.name }));
 }
 function selectBoard(input) {
   const text = oneForm(input.text);
@@ -3018,6 +3434,13 @@ function noSpecialistMatched(request, board, exclude) {
   if (!exclude.every(alwaysOn)) return false;
   const text = typeof request === "string" ? request.trim() : "";
   return text.split(/\s+/).filter(Boolean).length >= COVERAGE_HINT_MIN_WORDS || text.length >= COVERAGE_HINT_MIN_CHARS;
+}
+var COVERAGE_CLOSE_MAX = 3;
+function closeReviewersHint(request, board, exclude) {
+  if (!noSpecialistMatched(request, board, exclude)) return void 0;
+  const close = closeReviewers(request, exclude).slice(0, COVERAGE_CLOSE_MAX);
+  if (!close.length) return void 0;
+  return `Built-in reviewers that came closest, each one matching word short of a seat: ${close.map((r) => `${r.name} (${r.id})`).join(", ")}. If one of them fits, ask for it by its id and run it again.`;
 }
 function reviewerSystemPrompt(member, custom) {
   const own = member.custom ? custom?.system_prompt : REVIEWER_BY_ID.get(member.id)?.system_prompt;
@@ -3972,7 +4395,11 @@ function advanceRun(store, ctx) {
   const passed = body.enhancement?.unresolved_assumptions.length ?? 0;
   const kept = input.enhancement?.unresolved_assumptions.length ?? 0;
   if (kept < passed) warnings.push(`${passed - kept} of ${passed} unconfirmed assumptions (unanswered questions first) did not fit the brief's limit and were left out; see enhance/ in the run folder.`);
-  if (noSpecialistMatched(request, board, opts.exclude)) warnings.push(COVERAGE_HINT);
+  if (noSpecialistMatched(request, board, opts.exclude)) {
+    warnings.push(COVERAGE_HINT);
+    const close = closeReviewersHint(request, board, opts.exclude);
+    if (close) warnings.push(close);
+  }
   if (store.readText("prompt.md") !== prompt) store.writeText("prompt.md", prompt);
   store.writeJson("synthesis/result.json", { readiness: finished.readiness, raised_from: finished.raisedFrom, warnings, brief: finished.brief });
   return { kind: "done", promptFile: store.path("prompt.md"), prompt, readiness: finished.readiness, warnings };
@@ -4716,12 +5143,14 @@ async function cmdBoard(argv) {
     throw e;
   }
   const bare = noSpecialistMatched(idea, board, csv(values.exclude));
+  const close = closeReviewersHint(idea, board, csv(values.exclude));
   if (values.json) printJson({ ...board, coverage: bare ? "always_on_only" : "specialists", review_tier: tier, ...auto ? { review_tier_reason: auto.reason } : {} });
   else {
     out(`Tier: ${tier}${auto ? ` (auto: ${auto.reason})` : ""}: ${TIERS[tier].summary}`);
     printBoard(board);
     if (bare) err(`
 ${COVERAGE_HINT}`);
+    if (close) err(close);
     err("\nNo model was called. A full run picks the board from the refined idea, so it can differ.");
   }
   return EXIT.ok;

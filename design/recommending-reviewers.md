@@ -1,6 +1,6 @@
 # Design note: recommending new expert reviewers based on use
 
-Status: the first signal is built (the maintainer said yes to it on 2026-12-01): `noSpecialistMatched()` and `COVERAGE_HINT` in `packages/agent-review/src/core/stages.ts`, printed by `board` and added to a finished run's warnings. Everything else in this note is design only. It was asked for by the board's review of the roster-expansion idea (2026-12-01), which approved hand-written reviewers and held this part back until a person decided.
+Status: a second line was added to the hint on 2026-12-02 (see "Built-in reviewers that came close" below). The first signal is built (the maintainer said yes to it on 2026-12-01): `noSpecialistMatched()` and `COVERAGE_HINT` in `packages/agent-review/src/core/stages.ts`, printed by `board` and added to a finished run's warnings. Everything else in this note is design only. It was asked for by the board's review of the roster-expansion idea (2026-12-01), which approved hand-written reviewers and held this part back until a person decided.
 
 ## The problem
 
@@ -51,6 +51,18 @@ No specialist on this board matched your request. If a field is missing, you can
 As built, the line is fixed text that names no command with a flag, and it reaches both modes the same way: as one entry in the finished run's `warnings`, which SKILL.md already tells the coding agent to relay. `board --json` carries `coverage: "always_on_only"`. SKILL.md tells the coding agent to mention it once and offer to draft a reviewer file. The draft is written by the harness's own model, which the person is already paying for, so the script still makes no call.
 
 The tool does not name the profession. Guessing "you need a logistics expert" from text takes a model, and a wrong guess presented with confidence is worse than a plain "nothing matched".
+
+### Built-in reviewers that came close
+
+Added with the second reviewer batch (2026-12-02). When the hint fires, a built-in reviewer may still have found one weak word of its own in the request: a score of 1, where a seat takes 2. `closeReviewersHint()` names up to three of them in a second line, by name and id, reviewers of the `product` group first and then in roster order:
+
+```
+Built-in reviewers that came closest, each one matching word short of a seat: UX & Content Design (ux), Privacy & Data Use (privacy). If one of them fits, ask for it by its id and run it again.
+```
+
+The rules of the first line hold: no model call, nothing stored, never in `prompt.md`, never a change to the board, no command with a flag, and no text from the request (a name and an id come from the build; the matched word is not printed). A reviewer the person excluded is not suggested back.
+
+Known limits. One weak word is thin evidence: "private" or "today" is enough, so the line is a list of candidates to consider, not a recommendation, and it says "came closest", not "missing". It fires only together with the first line, so a board with one specialist never gets it, although a second reviewer one word short may be just as relevant there. Whether it helps or nags is unmeasured.
 
 ### The approval step
 
