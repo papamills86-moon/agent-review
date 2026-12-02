@@ -101,7 +101,7 @@ test("reviewer files: three fields, no built-in ids, project files only on reque
 
     // The reviewers added after the first fourteen are built-ins like any other: their ids cannot be taken or saved over,
     // and a file that already uses one is skipped with a warning that names it, never deleted or rewritten.
-    for (const id of ["mobile", "accessibility", "performance", "payments", "devtools"]) {
+    for (const id of ["mobile", "accessibility", "performance", "payments", "devtools", "ux", "privacy", "legal", "support", "analytics"]) {
       assert.ok(ids.includes(id), `${id} is a built-in reviewer`);
       assert.throws(() => saveUserAgent({ ...r, id }, { builtinIds: ids, env: t.env }), /built-in/);
       const file = path.join(projectAgents, `${id}.md`);

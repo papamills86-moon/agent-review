@@ -79,7 +79,7 @@ function escapeRegExp(s: string): string {
 
 // Compiled matchers, reused across calls. Custom tags come from requests, so
 // the cache is cleared when it grows past a bound instead of growing forever.
-const termCache = new Map<string, RegExp>();
+const termCache = new Map<string, TermMatcher>();
 const TERM_CACHE_MAX = 2_000;
 
 // Where a term may start and end. What continues a word depends on the
@@ -126,20 +126,53 @@ function capitalsOnly(term: string): boolean {
  * ignores case, except for a term written in capitals: "ci" and "eu" are
  * everyday words in Italian, French and Portuguese, the acronyms are not.
  * The term is compared in NFC, the form selectBoard() puts the text in.
+ *
+ * Two patterns per term. `body` finds the places where the term's own
+ * characters stand; `whole` is the term with its word edges, anchored (sticky)
+ * so it is tried only at those places. One pattern that starts with the edge
+ * check has to look back over every run of accents from every position when
+ * the engine does not skip ahead to the term's first letter, and whether it
+ * skips is the engine's choice: with enough terms loaded, Node 22 stopped
+ * doing it and 100,000 accents took minutes (found when the roster passed
+ * twenty reviewers).
  */
-function termRegExp(term: string): RegExp {
-  let re = termCache.get(term);
-  if (!re) {
+interface TermMatcher {
+  body: RegExp;
+  whole: RegExp;
+}
+
+function termMatcher(term: string): TermMatcher {
+  let m = termCache.get(term);
+  if (!m) {
     const plain = term.normalize("NFC").trim();
     const chars = Array.from(plain);
     const { before } = wordEdge(chars[0]);
     const { after } = wordEdge(chars[chars.length - 1]);
     const body = escapeRegExp(plain).replace(/[-\s]+/g, "[-\\s]+");
-    re = new RegExp(`${before}${body}${after}`, capitalsOnly(plain) ? "u" : "iu");
+    const flags = capitalsOnly(plain) ? "u" : "iu";
+    m = { body: new RegExp(body, `g${flags}`), whole: new RegExp(`${before}${body}${after}`, `y${flags}`) };
     if (termCache.size >= TERM_CACHE_MAX) termCache.clear();
-    termCache.set(term, re);
+    termCache.set(term, m);
   }
-  return re;
+  return m;
+}
+
+/** True when `term` stands in `text` as a whole word. Both are in NFC. */
+function hasTerm(term: string, text: string): boolean {
+  const { body, whole } = termMatcher(term);
+  if (plainTerm(term) === "") return false;
+  body.lastIndex = 0;
+  for (let found = body.exec(text); found; found = body.exec(text)) {
+    whole.lastIndex = found.index;
+    if (whole.test(text)) return true;
+    // Every place the term's characters start is tried, also one inside the last find.
+    body.lastIndex = found.index + (text.codePointAt(found.index)! > 0xffff ? 2 : 1);
+  }
+  return false;
+}
+
+function plainTerm(term: string): string {
+  return term.normalize("NFC").trim();
 }
 
 /**
@@ -169,7 +202,7 @@ function isPartOf(inner: string, outer: string): boolean {
   const a = termForms(inner);
   const b = termForms(outer);
   if (a.some((f) => b.includes(f))) return false;
-  return a.some((x) => b.some((y) => termRegExp(x).test(y)));
+  return a.some((x) => b.some((y) => hasTerm(x, y)));
 }
 
 /**
@@ -196,7 +229,7 @@ function findTerms(text: string, terms: readonly string[], also: readonly string
   const found: string[] = [];
   for (const term of terms) {
     const forms = termForms(term);
-    if (sharesForm(forms, seen) || !termRegExp(term).test(text)) continue;
+    if (sharesForm(forms, seen) || !hasTerm(term, text)) continue;
     for (const f of forms) seen.add(f);
     found.push(term);
   }
@@ -373,6 +406,23 @@ function scoreCustom(a: CustomAgentInput, text: string, order: number): Candidat
   const matched = findTerms(text, tags);
   const score = Math.min(matched.length, CUSTOM_SCORE_CAP);
   return { id: a.id, name: a.name, tags, custom: true, order, score, strongHits: 0, matched };
+}
+
+/**
+ * Built-in reviewers that found something in the text but less than a seat
+ * takes (one weak word), so they are not candidates and not in `passed_over`.
+ * Product lenses first, then the order of REVIEWERS. Reports only: nothing
+ * here changes a board.
+ */
+export function closeReviewers(text: string, excluded: readonly string[] = []): Array<{ id: string; name: string }> {
+  const form = oneForm(text);
+  const out = new Set(excluded);
+  return REVIEWERS
+    .filter((r) => !r.default_on && !out.has(r.id))
+    .map((r, i) => ({ r, c: scoreBuiltin(r, form, i) }))
+    .filter(({ c }) => c.score > 0 && c.score < TRIGGER_THRESHOLD)
+    .sort((a, b) => Number(b.r.group === "product") - Number(a.r.group === "product") || a.c.order - b.c.order)
+    .map(({ r }) => ({ id: r.id, name: r.name }));
 }
 
 /**

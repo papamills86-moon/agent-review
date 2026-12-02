@@ -1,0 +1,27 @@
+{
+  "id": "11-confusing-setup",
+  "kind": "wording and flow",
+  "input": "New customers of our bookkeeping tool give up during setup: they have to connect a bank, pick a chart of accounts and invite their accountant before they see anything. Rework the first-run so a non-technical owner gets to a first useful screen in under five minutes, with clear empty states and wording they understand.",
+  "expect": {
+    "board_includes": [
+      "security",
+      "qa",
+      "scope",
+      "platform",
+      "ux"
+    ],
+    "board_excludes": [
+      "privacy",
+      "legal",
+      "support",
+      "analytics"
+    ],
+    "board_size_max": 6
+  },
+  "what_good_looks_like": [
+    "The steps of setup are listed in order, with the ones that can wait moved after the first useful screen.",
+    "Labels and messages are written out as exact text, with one name per thing.",
+    "What the owner sees with no bank connected, while a connection loads and when it fails is spelled out.",
+    "Done is a task a first-time person finishes without help in a stated time, not 'the flow feels simpler'."
+  ]
+}
