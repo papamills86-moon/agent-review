@@ -134,7 +134,7 @@ Set in `MODEL_TABLE` (`src/board/models.ts`), the one place model ids and caps l
 | Ideation report | `claude-sonnet-5-5` | 6000 | low, adaptive, server-side fallbacks. Not compared with Opus on live runs |
 | Agent generation | `claude-haiku-5-5` | 800 | medium, thinking off |
 
-`claude-sonnet-4-20250514` was retired on 2026-06-15 and returns 404. Sonnet 5.5 and Opus 5.5 think by default and cannot turn it off: thinking counts against max_tokens, responses can start with a thinking block (read text blocks by type, never `content[0]`), and `stop_reason` can be `"refusal"`. Verdict, enhance-orchestrator and synthesis calls opt into server-side fallbacks (`fallbacks: "default"` + `anthropic-beta: server-side-fallback-2026-07-01`). Haiku 5.5 replaced Haiku 4.5 with `thinking: {type: "disabled"}` (allowed at effort low, medium or high), caps raised about 30% because it writes more tokens for the same answer. It can also return `stop_reason: "refusal"`, and it has no server-side fallback, so never send `fallbacks` on a Haiku call.
+Sonnet 5.5 and Opus 5.5 think by default and cannot turn it off: thinking counts against max_tokens, responses can start with a thinking block (read text blocks by type, never `content[0]`), and `stop_reason` can be `"refusal"`. Verdict, enhance-orchestrator and synthesis calls opt into server-side fallbacks (`fallbacks: "default"` + `anthropic-beta: server-side-fallback-2026-07-01`). Haiku 5.5 runs with `thinking: {type: "disabled"}` (allowed at effort low, medium or high). It can also return `stop_reason: "refusal"`, and it has no server-side fallback, so never send `fallbacks` on a Haiku call.
 
 ---
 
