@@ -31,7 +31,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }
