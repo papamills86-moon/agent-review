@@ -6,13 +6,13 @@ Thanks for looking. This is a one-person project, so small, focused pull request
 
 | You want to change | Edit | Not |
 |--------------------|------|-----|
-| What the board does: reviewers, board selection, prompts, parsing, the model table | `packages/agent-review/src/board/` | anywhere else in the package (it imports these files through `src/core/board.ts` and never copies them) |
+| What the board does: reviewers, board selection, prompts, parsing, the model table | `packages/agent-review/src/board/` | anywhere else in the package (`src/` imports these files only through `src/core/board.ts` and `src/core/board-limits.ts` and never copies them) |
 | The command-line tool, run folders, key handling, the skill's script | the rest of `packages/agent-review/src/` | `skills/agent-review/scripts/agent-review.mjs` (it is built, never edited by hand) |
 | What the skill tells an agent to do | `skills/agent-review/SKILL.md` | |
 
 Adding a built-in reviewer has its own steps and checks: see [design/adding-a-reviewer.md](design/adding-a-reviewer.md).
 
-The files in `src/board/` must stay portable: no Node, network or npm imports, `.ts` import extensions, and only syntax that Node's type stripping accepts (no enums, namespaces or parameter properties).
+The files in `src/board/` must stay portable: no Node, network or npm imports, `.ts` import extensions, and only syntax that Node's type stripping accepts (no enums, namespaces or parameter properties). No check catches a `node:` import or `process.env` there, so look for them yourself.
 
 ## Before you open a pull request
 
@@ -41,7 +41,7 @@ AGENT_REVIEW_PROVIDER=mock node dist/agent-review-board.mjs run "an idea"
 ## Ground rules
 
 - Never commit a real key, also not in a test. Tests use made-up strings in a key's shape.
-- The skill's script must not gain a network call, a key lookup or a new Node module; `build-guard.mjs` refuses the build if it does. Do not loosen the guard to make a change pass.
+- The skill's script must not gain a network call, a key lookup or a new Node module. `build-guard.mjs` refuses the build for the files, modules and names it lists, but not for a plain read of an environment variable or a file, so check that yourself. Do not loosen the guard to make a change pass.
 - Token usage is recorded for every model call. A change to the call path keeps that.
 - Security problems go through private reporting, not an issue: see [SECURITY.md](SECURITY.md).
 
