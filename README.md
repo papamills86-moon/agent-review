@@ -126,7 +126,7 @@ Add a reviewer as a small Markdown file (an id, a name, tags and its instruction
 | `.claude-plugin/` | Claude Code plugin and marketplace manifests |
 | `.claude/settings.json` | Declares that marketplace and plugin for people working in this repository |
 | `eval/ideas/` | Fifteen test ideas with the board each should get |
-| `design/` | How to add a built-in reviewer, and design notes for things not built yet |
+| `design/` | How to add a built-in reviewer, and design notes (each says at the top what is built) |
 
 ## Contributing and security
 
